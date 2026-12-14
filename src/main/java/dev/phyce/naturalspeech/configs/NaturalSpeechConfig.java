@@ -17,6 +17,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String GLOBAL_NPC_VOICE = "globalNpcVoice";
 		public static final String SYSTEM_VOICE = "systemVoice";
 		public static final String TWITCH_VOICE = "twitchVoice";
+		public static final String EXCLUDED_VOICES = "excludedVoices";
 		public static final String AUTO_START = "autoStart";
 		public static final String DISTANCE_FADE = "distanceFade";
 		public static final String MASTER_VOLUME = "masterVolume";
@@ -225,6 +226,18 @@ public interface NaturalSpeechConfig extends Config {
 	//	default int playbackSpeed() {
 	//		return 100;
 	//	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.EXCLUDED_VOICES,
+		name="Excluded random voices",
+		description="Voice IDs that are never assigned at random, separated by commas or new lines, " +
+			"example: libritts:12, libritts:45. Voices you set yourself still work.",
+		section=generalSettingsSection
+	)
+	default String excludedVoices() {
+		return "";
+	}
 
 	//</editor-fold>
 
