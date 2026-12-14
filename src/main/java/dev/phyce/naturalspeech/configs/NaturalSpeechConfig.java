@@ -55,6 +55,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String SHOW_SIDEBAR_ICON = "showSidebarIcon";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -211,6 +212,17 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.SHOW_SIDEBAR_ICON,
+		name="Show sidebar icon",
+		description="Show the Natural Speech button in RuneLite's sidebar. The panel it opens is where you start and stop the voice engines, download voices and set character voices. If you hide it, you can turn it back on here, in RuneLite's Configuration > Natural Speech.",
+		section=generalSettingsSection
+	)
+	default boolean showSidebarIcon() {
+		return true;
 	}
 
 	//	@ConfigItem(
