@@ -104,7 +104,8 @@ public class MainSettingsPanel extends PluginPanel {
 		TextToSpeech textToSpeech,
 		NaturalSpeechRuntimeConfig runtimeConfig,
 		ElevenLabsVoiceRepository elevenLabsVoiceRepository,
-		VoiceManager voiceManager
+		VoiceManager voiceManager,
+		MuteModePanel muteModePanel
 	) {
 		super(false);
 		this.textToSpeech = textToSpeech;
@@ -144,6 +145,8 @@ public class MainSettingsPanel extends PluginPanel {
 		buildVoiceRepositorySegment();
 		buildElevenLabsStatusSection();
 		buildElevenLabsVoicePacksSection();
+		buildSection("Mute Settings", "Choose between Mute mode and Listen-only mode.", true)
+			.getContent().add(muteModePanel);
 		buildSpeechGenerationSection();
 //		buildVoiceHistorySegment();
 
