@@ -1,5 +1,6 @@
 package dev.phyce.naturalspeech.utils;
 
+import dev.phyce.naturalspeech.enums.AsteriskEmoteMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -129,6 +130,33 @@ public final class TextUtil {
 		}
 		matcher.appendTail(result);
 		return result.toString();
+	}
+
+	// An emote like *sighs*, *waves at you* or **sighs**: asterisks around text that contains a letter,
+	// with no letter or digit touching the outside, so 2*3, 5*5*5, a*b*c, *** and "a * b" are left alone.
+	private static final Pattern ASTERISK_EMOTE_PATTERN = Pattern.compile(
+		"(?<![\\p{L}\\p{N}*])\\*+(?=[^*]*\\p{L})([^*\\s](?:[^*]*[^*\\s])?)\\*+(?![\\p{L}\\p{N}*])");
+
+	/**
+	 * Applies the asterisk emote setting. Returns an empty string when nothing speakable is left,
+	 * for example a message that was only "*sighs*" with {@link AsteriskEmoteMode#SKIP}.
+	 */
+	public static String applyAsteriskEmotes(String text, AsteriskEmoteMode mode) {
+		if (mode == null || mode == AsteriskEmoteMode.READ_AS_IS || text.indexOf('*') < 0) return text;
+
+		Matcher matcher = ASTERISK_EMOTE_PATTERN.matcher(text);
+		if (!matcher.find()) return text;
+
+		StringBuilder result = new StringBuilder();
+		do {
+			String replacement = mode == AsteriskEmoteMode.SKIP ? "" : matcher.group(1);
+			matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+		} while (matcher.find());
+		matcher.appendTail(result);
+
+		if (mode != AsteriskEmoteMode.SKIP) return result.toString();
+		String skipped = result.toString().replaceAll("\\s{2,}", " ").trim();
+		return skipped.codePoints().anyMatch(Character::isLetterOrDigit) ? skipped : "";
 	}
 
 	public static String escape(String text) {
