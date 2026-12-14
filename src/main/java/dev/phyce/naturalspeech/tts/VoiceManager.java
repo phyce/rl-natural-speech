@@ -61,6 +61,7 @@ public class VoiceManager {
 	private final List<Runnable> characterListeners = new CopyOnWriteArrayList<>();
 	private final Map<String, VoiceID> heardPlayers = new LinkedHashMap<>();
 	private final Map<String, VoiceID> heardNpcs = new LinkedHashMap<>();
+	private final RecentVoices recentVoices = new RecentVoices();
 
 	private final Multimap<ModelRepository.ModelLocal, VoiceID> activeVoiceMap = HashMultimap.create();
 
@@ -232,7 +233,7 @@ public class VoiceManager {
 	}
 
 	@CheckForNull
-	public VoiceID randomVoice(@NonNull Gender gender, @NonNull VoiceSource source) {
+	public VoiceID randomVoice(@CheckForNull Gender gender, @NonNull VoiceSource source) {
 		List<VoiceID> voiceIDs = activeVoices(source, gender);
 		if (voiceIDs.isEmpty()) return null;
 		return voiceIDs.get((int) (Math.random() * voiceIDs.size()));
@@ -409,6 +410,7 @@ public class VoiceManager {
 		else {
 			setDefaultVoiceIDForUsername(standardActorName, voiceID);
 		}
+		recentVoices.assigned(voiceID, standardActorName);
 		saveVoiceConfig();
 		notifyCharactersChanged();
 	}
@@ -470,6 +472,7 @@ public class VoiceManager {
 	}
 
 	public void rememberHeardPlayer(@NonNull String standardized_username, @NonNull VoiceID voiceID) {
+		recentVoices.heard(voiceID, standardized_username);
 		if (MagicUsernames.isMagicUsername(standardized_username) || voiceConfig.hasPlayer(standardized_username)) return;
 
 		VoiceID previous = heardPlayers.remove(standardized_username);
@@ -479,6 +482,7 @@ public class VoiceManager {
 
 	public void rememberHeardNpc(int npcId, @NonNull String npcName, @NonNull VoiceID voiceID) {
 		String standardNpcName = Text.standardize(npcName);
+		recentVoices.heard(voiceID, standardNpcName);
 		if (voiceConfig.findNpcId(npcId) != null || voiceConfig.hasNpcName(standardNpcName)) return;
 
 		VoiceID previous = heardNpcs.remove(standardNpcName);
@@ -496,6 +500,10 @@ public class VoiceManager {
 		Map<String, VoiceID> heard = new LinkedHashMap<>(heardNpcs);
 		heard.keySet().removeIf(voiceConfig::hasNpcName);
 		return heard;
+	}
+
+	public List<RecentVoices.Entry> getRecentVoices() {
+		return recentVoices.list();
 	}
 
 	public void setCharacterVoices(@NonNull CharacterVoiceDatum datum, @NonNull List<VoiceID> voiceIDs) {
