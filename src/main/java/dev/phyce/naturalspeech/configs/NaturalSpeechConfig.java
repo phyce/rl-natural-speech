@@ -51,12 +51,12 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String FRIENDS_VOLUME_BOOST = "friendsVolumeBoost";
 		public static final String CUT_OFF_DIALOG_ON_SKIP = "cutOffDialogOnSkip";
 		public static final String MESSAGE_DUPLICATE_SUPPRESSOR = "messageDuplicateSuppressor";
+		public static final String MESSAGE_DUPLICATE_WINDOW = "messageDuplicateWindow";
 		public static final String SEQUENTIAL_PLAYBACK = "sequentialPlayback";
 		public static final String SEQUENTIAL_PLAYBACK_QUEUE_SIZE = "sequentialPlaybackQueueSize";
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
-		public static final String MESSAGE_DUPLICATE_WINDOW = "messageDuplicateWindow";
 	}
 
 	//<editor-fold desc="> General Settings">
