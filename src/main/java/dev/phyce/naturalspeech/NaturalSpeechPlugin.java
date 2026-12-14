@@ -141,7 +141,7 @@ public class NaturalSpeechPlugin extends Plugin {
 				.priority(1)
 				.panel(topLevelPanel)
 				.build();
-			clientToolbar.addNavigation(navButton);
+			updateNavButton();
 		}
 
 		// Load ShortenedPhrases is a method that can be called later when configs are changed
@@ -282,8 +282,21 @@ public class NaturalSpeechPlugin extends Plugin {
 					if (textToSpeech.isPiperStarted()) textToSpeech.startPiper();
 				});
 				break;
+
+			case ConfigKeys.SHOW_SIDEBAR_ICON:
+				updateNavButton();
+				break;
 		}
 
+	}
+
+	private void updateNavButton() {
+		if (config.showSidebarIcon()) {
+			clientToolbar.addNavigation(navButton);
+		}
+		else {
+			clientToolbar.removeNavigation(navButton);
+		}
 	}
 
 

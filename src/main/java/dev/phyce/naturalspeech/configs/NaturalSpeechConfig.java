@@ -60,6 +60,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
 		public static final String SPEECH_SPEED = "speechSpeed";
+		public static final String SHOW_SIDEBAR_ICON = "showSidebarIcon";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -247,6 +248,17 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=25, max=200)
 	default int speechSpeed() {
 		return 100;
+	}
+
+	@ConfigItem(
+		position=15,
+		keyName=ConfigKeys.SHOW_SIDEBAR_ICON,
+		name="Show sidebar icon",
+		description="Show the Natural Speech button in the sidebar",
+		section=generalSettingsSection
+	)
+	default boolean showSidebarIcon() {
+		return true;
 	}
 
 	//</editor-fold>
