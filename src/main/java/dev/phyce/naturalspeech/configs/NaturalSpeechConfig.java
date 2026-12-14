@@ -1,6 +1,7 @@
 package dev.phyce.naturalspeech.configs;
 
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.enums.AsteriskEmoteMode;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
@@ -46,6 +47,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String SHORTENED_PHRASES = "shortenedPhrases";
 		public static final String COMMON_ABBREVIATIONS = "commonAbbreviations";
 		public static final String DIALOG_TEXT_REPLACEMENTS = "dialogTextReplacements";
+		public static final String ASTERISK_EMOTES = "asteriskEmotes";
 		public static final String HOLD_SHIFT_RIGHT_CLICK_MENU = "holdShiftRightClickMenu";
 		public static final String FRIENDS_VOLUME_BOOST = "friendsVolumeBoost";
 		public static final String CUT_OFF_DIALOG_ON_SKIP = "cutOffDialogOnSkip";
@@ -549,6 +551,17 @@ public interface NaturalSpeechConfig extends Config {
 			"nilsal=hello\n" +
 			"tetamo=oh no\n" +
 			"timoiva=goodbye\n";
+	}
+
+	@ConfigItem(
+		position=4,
+		keyName=ConfigKeys.ASTERISK_EMOTES,
+		name="Asterisk emotes",
+		description="How to read emotes written between asterisks, like *sighs* or *waves*. Skip also drops *emphasised* words. Maths like 2*3 and lone asterisks are never changed.",
+		section=otherOptionsSection
+	)
+	default AsteriskEmoteMode asteriskEmotes() {
+		return AsteriskEmoteMode.READ_AS_IS;
 	}
 	//</editor-fold>
 

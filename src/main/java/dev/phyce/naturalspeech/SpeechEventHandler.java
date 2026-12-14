@@ -81,6 +81,8 @@ public class SpeechEventHandler {
 		String text = TextUtil.stripChatTags(message.getMessage());
 
 		if (isChatMessageMuted(message)) return;
+		text = TextUtil.applyAsteriskEmotes(text, config.asteriskEmotes());
+		if (text.isEmpty()) return;
 
 		VoiceSource source = voiceManager.getSource(speechTypeFor(message));
 
@@ -157,6 +159,8 @@ public class SpeechEventHandler {
 				}
 				log.trace("Player dialog textWidget detected:{}", textWidget.getText());
 				String text = Text.sanitizeMultilineText(textWidget.getText());
+				text = TextUtil.applyAsteriskEmotes(text, config.asteriskEmotes());
+				if (text.isEmpty()) return;
 				if (config.dialogTextReplacementsEnabled()) {
 					text = textToSpeech.expandShortenedPhrases(text);
 				}
@@ -196,6 +200,8 @@ public class SpeechEventHandler {
 				log.trace("NPC dialog textWidget detected:{}", textWidget.getText());
 
 				String text = Text.sanitizeMultilineText(textWidget.getText());
+				text = TextUtil.applyAsteriskEmotes(text, config.asteriskEmotes());
+				if (text.isEmpty()) return;
 				if (config.dialogTextReplacementsEnabled()) {
 					text = textToSpeech.expandShortenedPhrases(text);
 				}
@@ -248,6 +254,8 @@ public class SpeechEventHandler {
 			int distance = PluginHelper.getActorDistance(event.getActor());
 
 			String text = TextUtil.stripChatTags(event.getOverheadText());
+			text = TextUtil.applyAsteriskEmotes(text, config.asteriskEmotes());
+			if (text.isEmpty()) return;
 			if (config.dialogTextReplacementsEnabled()) {
 				text = textToSpeech.expandShortenedPhrases(text);
 			}
