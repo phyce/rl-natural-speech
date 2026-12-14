@@ -6,6 +6,7 @@ import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.Gender;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.tts.ModelRepository;
+import dev.phyce.naturalspeech.tts.RecentVoices;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import dev.phyce.naturalspeech.tts.VoiceManager;
@@ -87,6 +88,22 @@ public class VoicePickerChatbox {
 			.onSubmit(text -> submit(input, text))
 			.prompt("Voice for " + standardActorName)
 			.value(value)
+			.build();
+	}
+
+	public void buildRecentVoices(@NonNull List<RecentVoices.Entry> recentVoices) {
+		List<VoiceSearchChatbox.Choice> choices = new ArrayList<>();
+		for (RecentVoices.Entry entry : recentVoices) {
+			String voiceName = textToSpeech.getVoiceName(entry.getVoiceID());
+			if (voiceName == null) voiceName = entry.getVoiceID().toVoiceIDString();
+			String from = entry.isAssigned() ? " - set for " : " - heard from ";
+			choices.add(VoiceSearchChatbox.Choice.of(voiceName + from + entry.getCharacterName(), entry.getVoiceID()));
+		}
+
+		voiceSearchProvider.get()
+			.voices(choices)
+			.title("Recent voices for " + standardActorName)
+			.onSelected(voiceID -> clientThread.invokeLater(() -> applyVoice(voiceID)))
 			.build();
 	}
 

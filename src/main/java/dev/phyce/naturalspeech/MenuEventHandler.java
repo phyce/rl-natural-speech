@@ -8,6 +8,7 @@ import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
 import dev.phyce.naturalspeech.tts.MuteManager;
+import dev.phyce.naturalspeech.tts.RecentVoices;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import dev.phyce.naturalspeech.tts.VoiceManager;
@@ -16,6 +17,7 @@ import dev.phyce.naturalspeech.ui.game.VoicePickerChatbox;
 import dev.phyce.naturalspeech.utils.TextUtil;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import javax.annotation.CheckForNull;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
@@ -120,14 +122,22 @@ public class MenuEventHandler {
 	}
 
 	private void assignRandomVoice(@CheckForNull NPC npc, String standardActorName, Gender gender, VoiceSource source) {
-		String genderName = gender == Gender.MALE ? "male" : "female";
+		String genderName = gender == null ? "" : gender == Gender.MALE ? "male " : "female ";
 		VoiceID voiceID = voiceManager.randomVoice(gender, source);
 		if (voiceID == null) {
-			feedback("No " + genderName + " voices available");
+			feedback("No " + genderName + "voices available");
 			return;
 		}
 		voiceManager.applyConfiguredVoice(npc, standardActorName, voiceID);
 		feedback(standardActorName + " set to " + voiceName(voiceID));
+	}
+
+	// Recently assigned or heard voices that can be used right now, without the character's current voice
+	private List<RecentVoices.Entry> recentVoices(@CheckForNull VoiceID currentVoice) {
+		return voiceManager.getRecentVoices().stream()
+			.filter(entry -> !entry.getVoiceID().equals(currentVoice))
+			.filter(entry -> textToSpeech.isModelActive(entry.getVoiceID().getModelName()))
+			.collect(Collectors.toList());
 	}
 
 	private void feedback(String message) {
@@ -266,6 +276,22 @@ public class MenuEventHandler {
 				.setOption("Random male voice")
 				.setType(MenuAction.RUNELITE)
 				.onClick(e -> assignRandomVoice(npc, standardActorName, Gender.MALE, source));
+
+			subMenu.createMenuEntry(1)
+				.setOption("Random voice")
+				.setType(MenuAction.RUNELITE)
+				.onClick(e -> assignRandomVoice(npc, standardActorName, null, source));
+
+			List<RecentVoices.Entry> recentVoices = recentVoices(voiceID);
+			if (!recentVoices.isEmpty()) {
+				subMenu.createMenuEntry(1)
+					.setOption("Recent voices")
+					.setType(MenuAction.RUNELITE)
+					.onClick(e -> voicePickerChatboxProvider.get()
+						.configNPC(npc)
+						.configUsername(standardActorName)
+						.buildRecentVoices(recentVoices));
+			}
 
 			if (muteManager.isListenMode()) {
 				subMenu.createMenuEntry(1)
