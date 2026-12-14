@@ -28,20 +28,20 @@ public class ExcludedVoices {
 
 	/**
 	 * Picks the voice for a character by the hash of its name, same as without exclusions.
-	 * Only when that voice is excluded, a voice is picked from the rest of the pool,
-	 * so excluding a voice does not change the voice of every other character.
+	 * When that voice is excluded, the next voice in the pool that isn't excluded is used,
+	 * so a character only changes voice when its own voice is excluded, not on every edit of the list.
 	 */
 	@CheckForNull
 	public VoiceID pick(@NonNull List<VoiceID> pool, int hashCode) {
 		if (pool.isEmpty()) return null;
 
-		VoiceID voiceID = pool.get(Math.abs(hashCode) % pool.size());
 		Set<VoiceID> excluded = get();
-		if (!excluded.contains(voiceID)) return voiceID;
-
-		List<VoiceID> allowed = allowed(pool, excluded);
-		if (allowed.isEmpty()) return null;
-		return allowed.get(Math.floorMod(hashCode, allowed.size()));
+		int start = Math.abs(hashCode) % pool.size();
+		for (int i = 0; i < pool.size(); i++) {
+			VoiceID voiceID = pool.get((start + i) % pool.size());
+			if (!excluded.contains(voiceID)) return voiceID;
+		}
+		return null;
 	}
 
 	@CheckForNull
