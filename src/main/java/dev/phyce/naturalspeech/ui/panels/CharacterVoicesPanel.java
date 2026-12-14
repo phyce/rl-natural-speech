@@ -86,6 +86,7 @@ public class CharacterVoicesPanel extends PluginPanel {
 
 		this.add(tabGroup, BorderLayout.NORTH);
 		this.add(display, BorderLayout.CENTER);
+		this.add(new VoiceTransferBar(voiceManager, clientThread), BorderLayout.SOUTH);
 
 		voiceManager.addCharacterListener(charactersListener);
 		refreshCharacters();
