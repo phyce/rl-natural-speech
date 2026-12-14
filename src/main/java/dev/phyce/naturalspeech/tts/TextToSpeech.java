@@ -106,16 +106,16 @@ public class TextToSpeech {
 		isPiperUnquarantined = false; // set to false for each launch, in case piper path/files were modified
 		piperStarted = false;
 		try {
-			for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
+			for (String modelName : modelRepository.getModelNames()) {
 				try {
-					if (modelRepository.hasModelLocal(modelURL.getModelName()) &&
-						modelConfig.isModelEnabled(modelURL.getModelName())) {
-						ModelRepository.ModelLocal modelLocal = modelRepository.loadModelLocal(modelURL.getModelName());
+					if (modelRepository.hasModelLocal(modelName) &&
+						modelConfig.isModelEnabled(modelName)) {
+						ModelRepository.ModelLocal modelLocal = modelRepository.loadModelLocal(modelName);
 						startPiperForModel(modelLocal);
 						piperStarted = true;
 					}
 				} catch (IOException e) {
-					log.error("Failed to start {}", modelURL.getModelName(), e);
+					log.error("Failed to start {}", modelName, e);
 				}
 			}
 		} catch (RuntimeException e) {

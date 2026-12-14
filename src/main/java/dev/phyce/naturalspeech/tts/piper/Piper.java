@@ -64,7 +64,7 @@ public class Piper {
 		this.dialogGenSupplier = dialogGenSupplier;
 		this.playbackGate = playbackGate;
 
-		audioPlayer = new AudioPlayer();
+		audioPlayer = new AudioPlayer(modelLocal.getSampleRate());
 
 		startMore(instanceCount);
 

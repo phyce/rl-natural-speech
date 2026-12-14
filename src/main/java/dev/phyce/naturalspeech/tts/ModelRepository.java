@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
@@ -56,6 +57,9 @@ public class ModelRepository {
 
 	private final List<ModelRepositoryListener> changeListeners = new ArrayList<>();
 
+	@Getter
+	private final CustomModelRepository customModelRepository;
+
 	private final Gson gson;
 
 	@Inject
@@ -82,6 +86,21 @@ public class ModelRepository {
 			log.error("Could not read voice repository file: " + MODEL_REPO_FILENAME);
 			throw e;
 		}
+
+		customModelRepository = new CustomModelRepository(runtimeConfig, gson,
+			modelURLS.stream().map(ModelURL::getModelName).collect(Collectors.toList()));
+	}
+
+	/**
+	 * Every Piper model name: the built-in voice packs, then the user's custom models.
+	 */
+	public List<String> getModelNames() {
+		List<String> modelNames = new ArrayList<>();
+		for (ModelURL modelURL : modelURLS) {
+			modelNames.add(modelURL.getModelName());
+		}
+		modelNames.addAll(customModelRepository.getModelNames());
+		return modelNames;
 	}
 
 	public ModelURL findModelURLFromModelName(String modelName) {
@@ -94,6 +113,8 @@ public class ModelRepository {
 	}
 
 	public boolean hasModelLocal(String modelName) throws IOException {
+		if (customModelRepository.isCustomModel(modelName)) return true;
+
 		// assume true
 		boolean localVoiceValid = true;
 
@@ -151,6 +172,10 @@ public class ModelRepository {
 
 
 	public ModelLocal loadModelLocal(String modelName) throws IOException {
+		// custom models are already loaded by the scan, and must never reach the download below
+		ModelLocal customModel = customModelRepository.getModelLocal(modelName);
+		if (customModel != null) return customModel;
+
 		boolean localVoiceValid = true;
 
 		// First check if voice folder exist
@@ -250,6 +275,7 @@ public class ModelRepository {
 	}
 
 	public void refresh() {
+		customModelRepository.rescan();
 		for (ModelRepositoryListener changeListener : this.changeListeners) {
 			changeListener.onRefresh();
 		}
@@ -328,6 +354,12 @@ public class ModelRepository {
 		File onnx;
 		File onnxMetadata;
 		VoiceMetadata[] voiceMetadata;
+		// piper's raw output rate, from the model's .onnx.json for custom models
+		int sampleRate;
+
+		public ModelLocal(String modelName, File onnx, File onnxMetadata, VoiceMetadata[] voiceMetadata) {
+			this(modelName, onnx, onnxMetadata, voiceMetadata, AudioPlayer.DEFAULT_SAMPLE_RATE);
+		}
 	}
 
 	public interface ModelRepositoryListener {

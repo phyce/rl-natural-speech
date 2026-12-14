@@ -5,6 +5,7 @@ import com.google.inject.Inject;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.Gender;
+import dev.phyce.naturalspeech.tts.CustomModelRepository;
 import dev.phyce.naturalspeech.tts.ModelRepository;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoice;
@@ -186,10 +187,13 @@ public class VoiceExplorerPanel extends PluginPanel {
 		for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
 			try {
 				if (modelRepository.hasModelLocal(modelURL.getModelName())) {
-					buildSpeakerSegmentForVoice(piperSection, modelURL);
+					buildSpeakerSegmentForVoice(piperSection, modelURL.getModelName(), modelURL.getDescription());
 				}
 			} catch (IOException ignore) {
 			}
+		}
+		for (CustomModelRepository.CustomModel customModel : modelRepository.getCustomModelRepository().getModels()) {
+			buildSpeakerSegmentForVoice(piperSection, customModel.getModelName(), customModel.getDescription());
 		}
 
 		List<ElevenLabsModel> elevenLabsModels = elevenLabsVoiceRepository.getEnabledModels();
@@ -220,10 +224,9 @@ public class VoiceExplorerPanel extends PluginPanel {
 		modelSection.getContent().add(speakerItem);
 	}
 
-	private void buildSpeakerSegmentForVoice(CollapsibleSection piperSection, ModelRepository.ModelURL modelURL) {
-		String modelName = modelURL.getModelName();
+	private void buildSpeakerSegmentForVoice(CollapsibleSection piperSection, String modelName, String description) {
 		CollapsibleSection modelSection =
-			buildModelSection(piperSection, modelName, modelURL.getDescription(), "piper_" + modelName);
+			buildModelSection(piperSection, modelName, description, "piper_" + modelName);
 
 		try {
 			ModelRepository.ModelLocal modelLocal = modelRepository.loadModelLocal(modelName);

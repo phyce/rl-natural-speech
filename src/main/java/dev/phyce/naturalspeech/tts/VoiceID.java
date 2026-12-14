@@ -63,6 +63,9 @@ public class VoiceID {
 		// verify voice ID
 		int piperVoiceID;
 
+		// -1 is the only voice of a single speaker model, e.g. ruirina:-1
+		if (split[1].equals("-1")) return new VoiceID(split[0], -1);
+
 		try {
 			piperVoiceID = Integer.parseUnsignedInt(split[1]);
 		} catch (NumberFormatException ignored) {

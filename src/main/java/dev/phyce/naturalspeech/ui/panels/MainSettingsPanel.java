@@ -289,6 +289,11 @@ public class MainSettingsPanel extends PluginPanel {
 			this.modelRepositoryListeners.add(modelRepoListener);
 		}
 
+		CustomModelsPanel customModelsPanel = new CustomModelsPanel(textToSpeech, modelRepository);
+		section.getContent().add(customModelsPanel);
+		modelRepository.addRepositoryChangedListener(customModelsPanel.getRepositoryListener());
+		this.modelRepositoryListeners.add(customModelsPanel.getRepositoryListener());
+
 		ModelRepository.ModelRepositoryListener speechGenerationRepoListener = new ModelRepository.ModelRepositoryListener() {
 			@Override
 			public void onRepositoryChanged(String modelName) {
@@ -396,10 +401,10 @@ public class MainSettingsPanel extends PluginPanel {
 	private List<VoiceSource> availableSources() {
 		List<VoiceSource> sources = new ArrayList<>();
 		sources.add(VoiceSource.PIPER);
-		for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
+		for (String modelName : modelRepository.getModelNames()) {
 			try {
-				if (modelRepository.hasModelLocal(modelURL.getModelName())) {
-					sources.add(VoiceSource.ofModel(modelURL.getModelName()));
+				if (modelRepository.hasModelLocal(modelName)) {
+					sources.add(VoiceSource.ofModel(modelName));
 				}
 			} catch (IOException ignored) {
 			}
@@ -499,8 +504,8 @@ public class MainSettingsPanel extends PluginPanel {
 	}
 
 	private boolean isAnyPiperModelEnabled() {
-		return modelRepository.getModelURLS().stream()
-			.anyMatch(modelURL -> textToSpeech.getModelConfig().isModelEnabled(modelURL.getModelName()));
+		return modelRepository.getModelNames().stream()
+			.anyMatch(modelName -> textToSpeech.getModelConfig().isModelEnabled(modelName));
 	}
 
 	private void refreshElevenLabsStatus() {

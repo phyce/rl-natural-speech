@@ -184,8 +184,8 @@ public class VoicePickerChatbox {
 			}
 		}
 		else {
-			for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
-				models.add(VoiceSource.ofModel(modelURL.getModelName()));
+			for (String modelName : modelRepository.getModelNames()) {
+				models.add(VoiceSource.ofModel(modelName));
 			}
 		}
 		models.removeIf(model -> !textToSpeech.isModelActive(model.getModelName()));
