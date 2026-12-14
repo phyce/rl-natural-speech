@@ -55,6 +55,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String FILTERED_GAME_MESSAGES = "filteredGameMessages";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -414,11 +415,22 @@ public interface NaturalSpeechConfig extends Config {
 	}
 
 	@ConfigItem(
+		keyName=ConfigKeys.FILTERED_GAME_MESSAGES,
+		name="Filtered game messages",
+		description="Speak the game's filtered messages, like 'You catch a shrimp.', in your personal voice. They can be very frequent, so they are skipped while other speech is waiting.",
+		section=ttsOptionsSection,
+		position=16
+	)
+	default boolean filteredGameMessagesEnabled() {
+		return false;
+	}
+
+	@ConfigItem(
 		keyName=ConfigKeys.SPEECH_GENERATION_HINT,
 		name="<html><body style='width:150px'>To choose which engine speaks each message type, open the Natural Speech panel.</body></html>",
 		description="",
 		section=ttsOptionsSection,
-		position=16
+		position=17
 	)
 	default void speechGenerationHint() {}
 

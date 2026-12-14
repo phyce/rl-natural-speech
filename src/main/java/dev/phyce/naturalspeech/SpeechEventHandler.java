@@ -284,6 +284,7 @@ public class SpeechEventHandler {
 			case NPC_EXAMINE:
 			case OBJECT_EXAMINE:
 			case TRADEREQ:
+			case SPAM:
 				return true;
 			default:
 				return false;
@@ -349,6 +350,8 @@ public class SpeechEventHandler {
 				return "&examine";
 			case TRADEREQ:
 				return "tradereq:" + Text.standardize(message.getName());
+			case SPAM:
+				return "&filtered";
 			default:
 				return MagicUsernames.SYSTEM;
 		}
@@ -432,6 +435,12 @@ public class SpeechEventHandler {
 			return true;
 		}
 
+		// filtered game messages can be very frequent, never let them pile up
+		if (message.getType() == ChatMessageType.SPAM && textToSpeech.pendingAudioCount() > 0) {
+			log.trace("Muting filtered game message. Other speech is waiting. Message:{}", message.getMessage());
+			return true;
+		}
+
 		//noinspection RedundantIfStatement
 		if ((PluginHelper.isNPCChatMessage(message) || PluginHelper.isSystemMessage(message))
 			&& duplicateSuppressor.shouldSuppress(duplicateSourceKey(message), message.getMessage())) {
@@ -509,6 +518,8 @@ public class SpeechEventHandler {
 			case CHALREQ_FRIENDSCHAT:
 			case CHALREQ_TRADE:
 				return SpeechType.REQUESTS;
+			case SPAM:
+				return SpeechType.FILTERED_GAME_MESSAGES;
 			default:
 				return SpeechType.SYSTEM_MESSAGES;
 		}
