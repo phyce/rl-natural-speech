@@ -214,32 +214,63 @@ public class MenuEventHandler {
 
 			Menu subMenu = parent.createSubMenu();
 
-			if (isListened) {
-				subMenu.createMenuEntry(0)
-					.setOption("Unlisten")
-					.setType(MenuAction.RUNELITE)
-					.onClick(e -> {
-						if (npc != null) {
-							muteManager.unlistenNpc(npc);
-						}
-						else {
-							muteManager.unlistenUsername(standardActorName);
-						}
-					});
+			// The mute mode decides whether this entry is Listen or Mute.
+			// The mode itself is only changed from the plugin panel (Mute Settings), never from here.
+			if (muteManager.isListenMode()) {
+				if (isListened) {
+					subMenu.createMenuEntry(0)
+						.setOption("Unlisten")
+						.setType(MenuAction.RUNELITE)
+						.onClick(e -> {
+							if (npc != null) {
+								muteManager.unlistenNpc(npc);
+							}
+							else {
+								muteManager.unlistenUsername(standardActorName);
+							}
+						});
+				}
+				else {
+					subMenu.createMenuEntry(0)
+						.setOption("Listen")
+						.setType(MenuAction.RUNELITE)
+						.onClick(e -> {
+							if (npc != null) {
+								muteManager.listenNpc(npc);
+							}
+							else {
+								muteManager.listenUsername(standardActorName);
+							}
+						});
+				}
 			}
 			else {
-				subMenu.createMenuEntry(0)
-					.setOption("Listen")
-					.setType(MenuAction.RUNELITE)
-					.onClick(e -> {
-						if (npc != null) {
-							muteManager.listenNpc(npc);
-						}
-						else {
-							muteManager.listenUsername(standardActorName);
-						}
-						muteManager.setListenMode(true);
-					});
+				if (isUnmuted) {
+					subMenu.createMenuEntry(0)
+						.setOption("Mute")
+						.setType(MenuAction.RUNELITE)
+						.onClick(e -> {
+							if (npc != null) {
+								muteManager.muteNpc(npc);
+							}
+							else {
+								muteManager.muteUsername(standardActorName);
+							}
+						});
+				}
+				else {
+					subMenu.createMenuEntry(0)
+						.setOption("Unmute")
+						.setType(MenuAction.RUNELITE)
+						.onClick(e -> {
+							if (npc != null) {
+								muteManager.unmuteNpc(npc);
+							}
+							else {
+								muteManager.unmuteUsername(standardActorName);
+							}
+						});
+				}
 			}
 
 			{
@@ -266,45 +297,6 @@ public class MenuEventHandler {
 				.setOption("Random male voice")
 				.setType(MenuAction.RUNELITE)
 				.onClick(e -> assignRandomVoice(npc, standardActorName, Gender.MALE, source));
-
-			if (muteManager.isListenMode()) {
-				subMenu.createMenuEntry(1)
-					.setOption("Stop Listen Mode")
-					.setType(MenuAction.RUNELITE)
-					.onClick(e -> {
-						muteManager.setListenMode(false);
-						muteManager.clearListens();
-					});
-			}
-			else {
-				if (isUnmuted) {
-					subMenu.createMenuEntry(1)
-						.setOption("Mute")
-						.setType(MenuAction.RUNELITE)
-						.onClick(e -> {
-							if (npc != null) {
-								muteManager.muteNpc(npc);
-							}
-							else {
-								muteManager.muteUsername(standardActorName);
-							}
-						});
-
-				}
-				else {
-					subMenu.createMenuEntry(1)
-						.setOption("Unmute")
-						.setType(MenuAction.RUNELITE)
-						.onClick(e -> {
-							if (npc != null) {
-								muteManager.unmuteNpc(npc);
-							}
-							else {
-								muteManager.unmuteUsername(standardActorName);
-							}
-						});
-				}
-			}
 		}
 	}
 }
