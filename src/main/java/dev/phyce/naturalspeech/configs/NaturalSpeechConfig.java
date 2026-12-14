@@ -6,6 +6,7 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(CONFIG_GROUP)
 public interface NaturalSpeechConfig extends Config {
@@ -50,6 +51,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String FRIENDS_VOLUME_BOOST = "friendsVolumeBoost";
 		public static final String CUT_OFF_DIALOG_ON_SKIP = "cutOffDialogOnSkip";
 		public static final String MESSAGE_DUPLICATE_SUPPRESSOR = "messageDuplicateSuppressor";
+		public static final String MESSAGE_DUPLICATE_WINDOW = "messageDuplicateWindow";
 		public static final String SEQUENTIAL_PLAYBACK = "sequentialPlayback";
 		public static final String SEQUENTIAL_PLAYBACK_QUEUE_SIZE = "sequentialPlaybackQueueSize";
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
@@ -211,6 +213,19 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.MESSAGE_DUPLICATE_WINDOW,
+		name="Duplicate message window",
+		description="How long a repeated message from the same NPC or the game stays silenced, even when it alternates with other lines. Needs 'Silence duplicate messages'.",
+		section=generalSettingsSection
+	)
+	@Range(min=1, max=600)
+	@Units(Units.SECONDS)
+	default int messageDuplicateWindow() {
+		return 5;
 	}
 
 	//	@ConfigItem(
