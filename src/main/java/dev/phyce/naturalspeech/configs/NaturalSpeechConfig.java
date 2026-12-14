@@ -55,6 +55,9 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String MUTED_WORDS = "mutedWords";
+		public static final String ONLY_LISTED_SYSTEM_MESSAGES = "onlyListedSystemMessages";
+		public static final String LISTED_SYSTEM_MESSAGES = "listedSystemMessages";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -501,6 +504,39 @@ public interface NaturalSpeechConfig extends Config {
 	)
 	default int muteCrowds() {
 		return 0;
+	}
+
+	@ConfigItem(
+		position=8,
+		keyName=ConfigKeys.MUTED_WORDS,
+		name="Messages containing",
+		description="Don't speak chat, system messages, NPC overheads or dialogs that contain any of these words or phrases. One per line, not case-sensitive, whole words only. Use * as a wildcard, e.g. noob* also matches noobs.",
+		section=muteOptionsSection
+	)
+	default String mutedWords() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=9,
+		keyName=ConfigKeys.ONLY_LISTED_SYSTEM_MESSAGES,
+		name="Unlisted system messages",
+		description="Only speak the system messages that match a line in 'Listed system messages'. Login/logout, examine and request messages keep their own toggles.",
+		section=muteOptionsSection
+	)
+	default boolean onlyListedSystemMessages() {
+		return false;
+	}
+
+	@ConfigItem(
+		position=10,
+		keyName=ConfigKeys.LISTED_SYSTEM_MESSAGES,
+		name="Listed system messages",
+		description="System messages to keep speaking when 'Unlisted system messages' is on. One per line, not case-sensitive, matches whole words anywhere in the message. Use * as a wildcard, e.g. Valuable drop or You have a funny feeling*",
+		section=muteOptionsSection
+	)
+	default String listedSystemMessages() {
+		return "";
 	}
 
 	//</editor-fold>
