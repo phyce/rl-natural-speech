@@ -16,16 +16,22 @@ import net.runelite.client.plugins.Plugin;
 
 @Slf4j
 public class AudioPlayer {
+	public static final int DEFAULT_SAMPLE_RATE = 22050;
+
 	private final AudioFormat format;
 	private final ConcurrentHashMap<String, SourceDataLine> activeLines = new ConcurrentHashMap<>();
 
 	public AudioPlayer() {
+		this(DEFAULT_SAMPLE_RATE);
+	}
+
+	public AudioPlayer(int sampleRate) {
 		format = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED,
-			22050.0F, // Sample Rate
+			sampleRate, // Sample Rate
 			16, // Sample Size in Bits
 			1, // Channels
 			2, // Frame Size
-			22050.0F, // Frame Rate
+			sampleRate, // Frame Rate
 			false); // Little Endian
 	}
 
