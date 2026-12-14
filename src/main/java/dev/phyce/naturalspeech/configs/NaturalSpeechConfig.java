@@ -47,6 +47,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String SHORTENED_PHRASES = "shortenedPhrases";
 		public static final String COMMON_ABBREVIATIONS = "commonAbbreviations";
 		public static final String DIALOG_TEXT_REPLACEMENTS = "dialogTextReplacements";
+		public static final String ASTERISK_EMOTES = "asteriskEmotes";
 		public static final String HOLD_SHIFT_RIGHT_CLICK_MENU = "holdShiftRightClickMenu";
 		public static final String FRIENDS_VOLUME_BOOST = "friendsVolumeBoost";
 		public static final String CUT_OFF_DIALOG_ON_SKIP = "cutOffDialogOnSkip";
@@ -56,7 +57,6 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
-		public static final String ASTERISK_EMOTES = "asteriskEmotes";
 	}
 
 	//<editor-fold desc="> General Settings">
