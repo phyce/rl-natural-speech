@@ -55,6 +55,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String PLUGIN_NOTIFICATIONS = "pluginNotifications";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -414,11 +415,22 @@ public interface NaturalSpeechConfig extends Config {
 	}
 
 	@ConfigItem(
+		keyName=ConfigKeys.PLUGIN_NOTIFICATIONS,
+		name="RuneLite notifications",
+		description="Speak notifications from RuneLite and its plugins (for example idle alerts) in the system message voice.",
+		section=ttsOptionsSection,
+		position=16
+	)
+	default boolean pluginNotificationsEnabled() {
+		return false;
+	}
+
+	@ConfigItem(
 		keyName=ConfigKeys.SPEECH_GENERATION_HINT,
 		name="<html><body style='width:150px'>To choose which engine speaks each message type, open the Natural Speech panel.</body></html>",
 		description="",
 		section=ttsOptionsSection,
-		position=16
+		position=17
 	)
 	default void speechGenerationHint() {}
 
