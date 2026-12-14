@@ -155,9 +155,9 @@ public class SpeechEventHandler {
 					log.error("Player dialog textWidget or textWidget.getText() is null");
 					return;
 				}
+				if (spamDetection.containsMutedWord(textWidget.getText())) return;
 				log.trace("Player dialog textWidget detected:{}", textWidget.getText());
 				String text = Text.sanitizeMultilineText(textWidget.getText());
-				if (spamDetection.containsMutedWord(text)) return;
 				if (config.dialogTextReplacementsEnabled()) {
 					text = textToSpeech.expandShortenedPhrases(text);
 				}
@@ -194,10 +194,10 @@ public class SpeechEventHandler {
 					log.error("NPC name textWidget is null");
 					return;
 				}
+				if (spamDetection.containsMutedWord(textWidget.getText())) return;
 				log.trace("NPC dialog textWidget detected:{}", textWidget.getText());
 
 				String text = Text.sanitizeMultilineText(textWidget.getText());
-				if (spamDetection.containsMutedWord(text)) return;
 				if (config.dialogTextReplacementsEnabled()) {
 					text = textToSpeech.expandShortenedPhrases(text);
 				}

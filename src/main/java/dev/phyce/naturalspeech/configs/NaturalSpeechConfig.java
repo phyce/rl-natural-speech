@@ -43,6 +43,9 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String MUTE_OTHERS = "muteOthers";
 		public static final String MUTE_LEVEL_THRESHOLD = "muteLevelThreshold";
 		public static final String MUTE_CROWDS = "muteCrowds";
+		public static final String MUTED_WORDS = "mutedWords";
+		public static final String ONLY_LISTED_SYSTEM_MESSAGES = "onlyListedSystemMessages";
+		public static final String LISTED_SYSTEM_MESSAGES = "listedSystemMessages";
 		public static final String SHORTENED_PHRASES = "shortenedPhrases";
 		public static final String COMMON_ABBREVIATIONS = "commonAbbreviations";
 		public static final String DIALOG_TEXT_REPLACEMENTS = "dialogTextReplacements";
@@ -55,9 +58,6 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
-		public static final String MUTED_WORDS = "mutedWords";
-		public static final String ONLY_LISTED_SYSTEM_MESSAGES = "onlyListedSystemMessages";
-		public static final String LISTED_SYSTEM_MESSAGES = "listedSystemMessages";
 	}
 
 	//<editor-fold desc="> General Settings">

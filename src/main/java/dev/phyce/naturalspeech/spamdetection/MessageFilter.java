@@ -115,7 +115,8 @@ public class MessageFilter {
 
 		boolean matches(String text) {
 			if (text == null || patterns.isEmpty()) return false;
-			String normalized = TextUtil.stripChatTags(text).replace(' ', ' ');
+			// dialog widget text has <br> line breaks, which must still separate words
+			String normalized = TextUtil.stripChatTags(text.replace("<br>", " ")).replace('\u00A0', ' ');
 			for (Pattern pattern : patterns) {
 				if (pattern.matcher(normalized).find()) return true;
 			}
