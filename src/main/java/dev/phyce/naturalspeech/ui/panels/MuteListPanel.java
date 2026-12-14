@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.Insets;
 import java.awt.event.HierarchyEvent;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,21 +98,62 @@ public class MuteListPanel extends JPanel {
 	}
 
 	/**
-	 * Right-click Mute and Listen store an NPC's id and its composition id, so ids that share a name become one row.
+	 * Right-click Mute and Listen store an NPC's id and its composition id, which differ for NPCs that transform.
+	 * Ids that share a name become one row, and an unnamed base id joins the row of an id it transforms into,
+	 * so the row's X undoes the NPC completely.
 	 */
 	private List<Row> npcRows(List<Integer> npcIds, Consumer<Integer> undo) {
-		boolean canLookUp = client.getGameState().getState() >= GameState.LOGIN_SCREEN.getState();
-		Map<String, List<Integer>> idsByName = new LinkedHashMap<>();
-		Map<String, String> labels = new LinkedHashMap<>();
+		int state = client.getGameState().getState();
+		boolean canLookUp = state >= GameState.LOGIN_SCREEN.getState();
+		boolean loggedIn = state == GameState.LOGGED_IN.getState();
+
+		Map<Integer, NPCComposition> compositions = new HashMap<>();
+		Map<String, List<Integer>> idsByKey = new LinkedHashMap<>();
+		Map<String, String> labels = new HashMap<>();
+		Map<Integer, String> keyOfId = new HashMap<>();
+		List<Integer> unnamed = new ArrayList<>();
+
 		for (Integer npcId : npcIds) {
-			String name = canLookUp ? npcName(npcId) : null;
-			String key = name == null ? "#" + npcId : name.toLowerCase();
-			idsByName.computeIfAbsent(key, k -> new ArrayList<>()).add(npcId);
-			labels.putIfAbsent(key, name == null ? "NPC #" + npcId : name);
+			NPCComposition composition = canLookUp ? client.getNpcDefinition(npcId) : null;
+			compositions.put(npcId, composition);
+			String name = npcName(composition);
+			if (name == null) {
+				unnamed.add(npcId);
+				continue;
+			}
+			addNpc(idsByKey, labels, keyOfId, name.toLowerCase(), name, npcId);
+		}
+
+		for (Integer npcId : unnamed) {
+			NPCComposition composition = compositions.get(npcId);
+			int[] variants = composition == null ? null : composition.getConfigs();
+			String key = null;
+			String label = null;
+			if (variants != null) {
+				for (int variantId : variants) {
+					if (variantId != -1 && keyOfId.containsKey(variantId)) {
+						key = keyOfId.get(variantId);
+						break;
+					}
+				}
+				// transform() reads the player's varbits, which only exist while logged in
+				if (key == null && loggedIn) {
+					String name = npcName(composition.transform());
+					if (name != null) {
+						key = name.toLowerCase();
+						label = name;
+					}
+				}
+			}
+			if (key == null) {
+				key = "#" + npcId;
+				label = "NPC #" + npcId;
+			}
+			addNpc(idsByKey, labels, keyOfId, key, label, npcId);
 		}
 
 		List<Row> rows = new ArrayList<>();
-		idsByName.forEach((key, ids) -> {
+		idsByKey.forEach((key, ids) -> {
 			String idText = ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
 			rows.add(new Row(labels.get(key), NPC, "NPC id " + idText, () -> ids.forEach(undo)));
 		});
@@ -119,10 +161,16 @@ public class MuteListPanel extends JPanel {
 		return rows;
 	}
 
+	private static void addNpc(Map<String, List<Integer>> idsByKey, Map<String, String> labels,
+							   Map<Integer, String> keyOfId, String key, @CheckForNull String label, int npcId) {
+		idsByKey.computeIfAbsent(key, k -> new ArrayList<>()).add(npcId);
+		if (label != null) labels.putIfAbsent(key, label);
+		keyOfId.put(npcId, key);
+	}
+
 	@CheckForNull
-	private String npcName(int npcId) {
-		NPCComposition composition = client.getNpcDefinition(npcId);
-		String name = composition == null ? null : Text.removeTags(composition.getName());
+	private static String npcName(@CheckForNull NPCComposition composition) {
+		String name = composition == null || composition.getName() == null ? null : Text.removeTags(composition.getName());
 		return name == null || name.isBlank() || name.equalsIgnoreCase("null") ? null : name;
 	}
 
