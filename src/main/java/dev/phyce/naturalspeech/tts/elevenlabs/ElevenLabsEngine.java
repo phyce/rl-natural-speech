@@ -7,6 +7,7 @@ import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
 import dev.phyce.naturalspeech.tts.PlaybackGate;
+import dev.phyce.naturalspeech.tts.SpeechSpeed;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import java.io.IOException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -104,14 +105,17 @@ public class ElevenLabsEngine {
 	@CheckForNull
 	private byte[] synthesize(SpeechTask task) {
 		String model = task.getVoiceID().getModelName();
+		Float speed = SpeechSpeed.elevenLabsSpeed(config.speechSpeed());
 		String cacheKey = String.join("|", model, OUTPUT_FORMAT, task.getVoiceID().getId(), task.getText());
+		// normal speed keeps the old key, so clips cached before this setting existed are still used
+		if (speed != null) cacheKey = "speed=" + speed + "|" + cacheKey;
 
 		if (config.elevenLabsCacheEnabled()) {
 			byte[] cached = cache.get(cacheKey);
 			if (cached != null) return cached;
 		}
 
-		byte[] audioClip = request(task, model);
+		byte[] audioClip = request(task, model, speed);
 		if (audioClip != null && config.elevenLabsCacheEnabled()) {
 			cache.put(cacheKey, audioClip);
 		}
@@ -119,13 +123,18 @@ public class ElevenLabsEngine {
 	}
 
 	@CheckForNull
-	private byte[] request(SpeechTask task, String model) {
+	private byte[] request(SpeechTask task, String model, @CheckForNull Float speed) {
 		String apiKey = config.elevenLabsApiKey().trim();
 		if (apiKey.isEmpty()) return null;
 
 		JsonObject body = new JsonObject();
 		body.addProperty("text", task.getText());
 		body.addProperty("model_id", model);
+		if (speed != null) {
+			JsonObject voiceSettings = new JsonObject();
+			voiceSettings.addProperty("speed", speed);
+			body.add("voice_settings", voiceSettings);
+		}
 
 		HttpUrl url = SPEECH_URL.newBuilder()
 			.addPathSegment(task.getVoiceID().getId())
