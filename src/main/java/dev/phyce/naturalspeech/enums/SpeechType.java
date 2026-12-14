@@ -18,7 +18,8 @@ public enum SpeechType {
 	REQUESTS("Trade/Challenge requests", NaturalSpeechConfig::requestsEnabled),
 	SYSTEM_MESSAGES("System messages", NaturalSpeechConfig::systemMesagesEnabled),
 	LOGIN_LOGOUT("Login/logout notifications", NaturalSpeechConfig::loginLogoutEnabled),
-	TWITCH_CHAT("Twitch chat plugin", NaturalSpeechConfig::twitchChatEnabled);
+	TWITCH_CHAT("Twitch chat plugin", NaturalSpeechConfig::twitchChatEnabled),
+	NOTIFICATIONS("RuneLite notifications", NaturalSpeechConfig::pluginNotificationsEnabled);
 
 	private final String label;
 	private final Predicate<NaturalSpeechConfig> enabled;

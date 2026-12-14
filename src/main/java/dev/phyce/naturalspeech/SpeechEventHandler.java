@@ -37,6 +37,7 @@ import net.runelite.api.widgets.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.NotificationFired;
 import net.runelite.client.util.Text;
 
 @Slf4j
@@ -263,6 +264,37 @@ public class SpeechEventHandler {
 					npc.getId(), npc.getName());
 			}
 		}
+	}
+
+	@Subscribe
+	private void onNotificationFired(NotificationFired event) {
+		if (!SpeechType.NOTIFICATIONS.isEnabled(config)) return;
+		String message = event.getMessage();
+		if (message == null) return;
+		// Notifications can be sent from any thread, voice selection reads client state
+		clientThread.invoke(() -> speakNotification(message));
+	}
+
+	private void speakNotification(String message) {
+		if (!textToSpeech.isAnyEngineRunning()) return;
+
+		String text = TextUtil.stripChatTags(message);
+		if (!TextUtil.containAlphaNumeric(text)) return;
+		if (duplicateSuppressor.shouldSuppress("&notification", text)) return;
+
+		VoiceSource source = voiceManager.getSource(SpeechType.NOTIFICATIONS);
+		VoiceID voiceID;
+		try {
+			voiceID = voiceManager.getVoiceIDFromUsername(MagicUsernames.SYSTEM, source);
+		} catch (VoiceSelectionOutOfOption e) {
+			log.debug("Voice Selection ran out of options for notification. No suitable active voice found. Message:{}",
+				text);
+			return;
+		}
+
+		text = TextUtil.renderLargeNumbers(text);
+		text = TextUtil.removeNumericCommas(text);
+		textToSpeech.speak(voiceID, text, 0, MagicUsernames.SYSTEM);
 	}
 
 	public static boolean isBossNpc(NPC npc) {
