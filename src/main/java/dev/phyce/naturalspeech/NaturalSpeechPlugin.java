@@ -10,6 +10,7 @@ import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
 import dev.phyce.naturalspeech.configs.NaturalSpeechRuntimeConfig;
 import dev.phyce.naturalspeech.downloader.Downloader;
+import dev.phyce.naturalspeech.errorlog.PluginErrorLog;
 import dev.phyce.naturalspeech.helpers.PluginHelper;
 import dev.phyce.naturalspeech.spamdetection.ChatFilterPluglet;
 import dev.phyce.naturalspeech.spamdetection.SpamFilterPluglet;
@@ -105,6 +106,7 @@ public class NaturalSpeechPlugin extends Plugin {
 
 	@Override
 	public void startUp() {
+		injector.getInstance(PluginErrorLog.class).startCapture();
 
 		migrateLegacyConfigGroup();
 
@@ -182,6 +184,7 @@ public class NaturalSpeechPlugin extends Plugin {
 		saveConfigs();
 
 		log.info("NaturalSpeech plugin has shutDown");
+		injector.getInstance(PluginErrorLog.class).stopCapture();
 	}
 
 	@Subscribe

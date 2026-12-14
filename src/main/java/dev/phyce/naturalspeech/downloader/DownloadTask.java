@@ -1,5 +1,8 @@
 package dev.phyce.naturalspeech.downloader;
 
+import dev.phyce.naturalspeech.errorlog.ErrorSource;
+import dev.phyce.naturalspeech.errorlog.ErrorText;
+import dev.phyce.naturalspeech.errorlog.PluginErrorLog;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,9 +48,11 @@ public class DownloadTask implements Supplier<File> {
 		if (!destination.toFile().exists() || overwrite) {
 			downloading = true;
 			Request req = new Request.Builder().url(url).build();
+			String httpStatus = null;
 			try (Response response = httpClient.newCall(req).execute()) {
 				if (!response.isSuccessful()) {
 					error = response.code();
+					httpStatus = ("HTTP " + response.code() + " " + response.message()).trim();
 					throw new IOException("Failed to download file: " + response.message());
 				}
 
@@ -78,7 +83,11 @@ public class DownloadTask implements Supplier<File> {
 					downloading = false;
 				}
 			} catch (IOException e) {
-				log.error("Error downloading the file: {}", e.getMessage());
+				PluginErrorLog.error(ErrorSource.DOWNLOAD,
+					"Could not download " + destination.getFileName() + ": "
+						+ (httpStatus != null ? httpStatus : ErrorText.describe(e)),
+					"URL: " + url + "\nSaving to: " + destination,
+					httpStatus != null ? null : e);
 				progress = 0; // Reset progress if download fails
 				error = 1;
 				downloading = false;

@@ -1,5 +1,8 @@
 package dev.phyce.naturalspeech.ui.panels;
 
+import dev.phyce.naturalspeech.errorlog.ErrorSource;
+import dev.phyce.naturalspeech.errorlog.ErrorText;
+import dev.phyce.naturalspeech.errorlog.PluginErrorLog;
 import dev.phyce.naturalspeech.tts.ModelRepository;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import java.awt.Color;
@@ -109,6 +112,8 @@ public class ModelListItem extends JPanel {
 						}
 					}
 				} catch (IOException e) {
+					PluginErrorLog.error(ErrorSource.PIPER,
+						"Could not switch voice pack " + modelUrl.getModelName() + ": " + ErrorText.describe(e), null, e);
 					throw new RuntimeException(e);
 				}
 			});
@@ -136,7 +141,10 @@ public class ModelListItem extends JPanel {
 
 						modelRepository.loadModelLocal(modelUrl.getModelName());
 
-					} catch (IOException ignored) {
+					} catch (IOException e) {
+						PluginErrorLog.error(ErrorSource.DOWNLOAD,
+							"Voice pack " + modelUrl.getModelName() + " could not be downloaded: " + ErrorText.describe(e),
+							null, e);
 						SwingUtilities.invokeLater(this::rebuild);
 					}
 				});
