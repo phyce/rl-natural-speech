@@ -159,6 +159,23 @@ public class VoiceConfig {
 		}
 	}
 
+	/**
+	 * Adds the entries from data, replacing any entry with the same player name, NPC id or NPC name.
+	 */
+	public void merge(@NonNull VoiceConfigDatum data) {
+		for (PlayerNameVoiceConfigDatum datum : data.getPlayerNameVoiceConfigData()) {
+			playerVoices.put(datum.getPlayerName(), datum);
+		}
+
+		for (NPCIDVoiceConfigDatum datum : data.getNpcIDVoiceConfigData()) {
+			npcIDVoices.put(datum.getNpcId(), datum);
+		}
+
+		for (NPCNameVoiceConfigDatum datum : data.getNpcNameVoiceConfigData()) {
+			npcNameVoices.put(datum.getNpcName(), datum);
+		}
+	}
+
 	public VoiceConfigDatum toDatum() {
 		VoiceConfigDatum voiceConfigDatum = new VoiceConfigDatum();
 		voiceConfigDatum.getPlayerNameVoiceConfigData().addAll(playerVoices.values());

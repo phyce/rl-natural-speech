@@ -10,6 +10,7 @@ import dev.phyce.naturalspeech.configs.json.uservoiceconfigs.CharacterVoiceDatum
 import dev.phyce.naturalspeech.configs.json.uservoiceconfigs.NPCIDVoiceConfigDatum;
 import dev.phyce.naturalspeech.configs.json.uservoiceconfigs.NPCNameVoiceConfigDatum;
 import dev.phyce.naturalspeech.configs.json.uservoiceconfigs.PlayerNameVoiceConfigDatum;
+import dev.phyce.naturalspeech.configs.json.uservoiceconfigs.VoiceConfigDatum;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.Gender;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
@@ -457,6 +458,22 @@ public class VoiceManager {
 
 	public void removeCharacter(@NonNull CharacterVoiceDatum datum) {
 		voiceConfig.remove(datum);
+		saveVoiceConfig();
+		notifyCharactersChanged();
+	}
+
+	/**
+	 * Adds imported voices, replacing entries with the same name or id.
+	 * With replace, first removes the player and NPC voices the Set Voices tab lists;
+	 * the voices from the plugin settings (personal, global NPC, system, Twitch) are kept.
+	 */
+	public void importVoices(@NonNull VoiceConfigDatum imported, boolean replace) {
+		if (replace) {
+			listPlayerVoices().forEach(voiceConfig::remove);
+			listNpcIdVoices().forEach(voiceConfig::remove);
+			listNpcNameVoices().forEach(voiceConfig::remove);
+		}
+		voiceConfig.merge(imported);
 		saveVoiceConfig();
 		notifyCharactersChanged();
 	}
