@@ -62,14 +62,17 @@ public class CharacterVoicesPanel extends PluginPanel {
 	private final Runnable charactersListener = () -> SwingUtilities.invokeLater(this::refreshIfShowing);
 	private final CharacterList playersList;
 	private final CharacterList npcsList;
+	private final MuteListPanel muteListPanel;
 	private boolean refreshQueued = false;
 
 	@Inject
-	public CharacterVoicesPanel(VoiceManager voiceManager, ClientThread clientThread, Client client) {
+	public CharacterVoicesPanel(VoiceManager voiceManager, ClientThread clientThread, Client client,
+								MuteListPanel muteListPanel) {
 		super(false);
 		this.voiceManager = voiceManager;
 		this.clientThread = clientThread;
 		this.client = client;
+		this.muteListPanel = muteListPanel;
 
 		this.setLayout(new BorderLayout());
 		this.setBackground(ColorScheme.DARKER_GRAY_COLOR);
@@ -82,6 +85,7 @@ public class CharacterVoicesPanel extends PluginPanel {
 		tabGroup.setBorder(new EmptyBorder(8, 0, 0, 0));
 		MaterialTab playersTab = addTab(tabGroup, "Players", playersList);
 		addTab(tabGroup, "NPCs", npcsList);
+		addTab(tabGroup, "Muted", muteListPanel);
 		tabGroup.select(playersTab);
 
 		this.add(tabGroup, BorderLayout.NORTH);
@@ -93,6 +97,7 @@ public class CharacterVoicesPanel extends PluginPanel {
 
 	public void shutdown() {
 		voiceManager.removeCharacterListener(charactersListener);
+		muteListPanel.shutdown();
 		this.removeAll();
 	}
 

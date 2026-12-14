@@ -5,10 +5,10 @@ import com.google.inject.Singleton;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.NonNull;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.NPC;
 import net.runelite.client.config.ConfigManager;
@@ -35,9 +35,9 @@ public class MuteManager {
 	private final List<Integer> npcIdMuteList = new ArrayList<>();
 
 	private final ConfigManager configManager;
+	private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
 
 	@Getter
-	@Setter
 	private boolean listenMode = false;
 
 	@Inject
@@ -92,9 +92,15 @@ public class MuteManager {
 		return usernameListenList.contains(standardActorName);
 	}
 
+	public void setListenMode(boolean listenMode) {
+		this.listenMode = listenMode;
+		changed();
+	}
+
 	public void muteNpcId(Integer npcId) {
 		npcIdMuteList.remove(npcId); // de-duplicate
 		npcIdMuteList.add(npcId);
+		changed();
 	}
 
 	public void muteNpc(@NonNull NPC npc) {
@@ -130,39 +136,84 @@ public class MuteManager {
 
 	public void unmuteNpcId(Integer npcId) {
 		npcIdMuteList.remove(npcId);
+		changed();
 	}
 
 	public void listenNpcId(Integer npcId) {
 		npcIdListenList.remove(npcId); // de-duplicate
 		npcIdListenList.add(npcId);
+		changed();
 	}
 
 	public void unlistenNpcId(Integer npcId) {
 		npcIdListenList.remove(npcId);
+		changed();
 	}
 
 	public void muteUsername(String username) {
 		usernameMuteList.remove(username); // de-duplicate
 		usernameMuteList.add(username);
+		changed();
 	}
 
 	public void unmuteUsername(String username) {
 		usernameMuteList.remove(username);
+		changed();
 	}
 
 	public void listenUsername(String username) {
 		usernameListenList.remove(username); // de-duplicate
 		usernameListenList.add(username);
+		changed();
 	}
 
 	public void unlistenUsername(String username) {
 		usernameListenList.remove(username);
+		changed();
 	}
 
 	public void clearListens() {
 		this.npcIdListenList.clear();
 		this.usernameListenList.clear();
+		changed();
 	}
+
+	//<editor-fold desc="> Lists for the panel">
+	public List<String> getMutedUsernames() {
+		return new ArrayList<>(usernameMuteList);
+	}
+
+	public List<String> getListenedUsernames() {
+		return new ArrayList<>(usernameListenList);
+	}
+
+	public List<Integer> getMutedNpcIds() {
+		return new ArrayList<>(npcIdMuteList);
+	}
+
+	public List<Integer> getListenedNpcIds() {
+		return new ArrayList<>(npcIdListenList);
+	}
+
+	/**
+	 * Runs after every change to the lists or the listen mode, on the thread that made the change.
+	 */
+	public void addChangeListener(Runnable listener) {
+		changeListeners.add(listener);
+	}
+
+	public void removeChangeListener(Runnable listener) {
+		changeListeners.remove(listener);
+	}
+
+	private void changed() {
+		// save straight away instead of only on shutdown, so a crash or client kill keeps them
+		saveConfig();
+		for (Runnable listener : changeListeners) {
+			listener.run();
+		}
+	}
+	//</editor-fold>
 
 	public void saveConfig() {
 		saveUsernameConfig();
