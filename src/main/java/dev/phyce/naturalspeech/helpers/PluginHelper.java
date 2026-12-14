@@ -197,6 +197,7 @@ public final class PluginHelper {
 			case TRADEREQ:
 			case PLAYERRELATED:
 			case AUTOTYPER:
+			case SPAM:
 				return true;
 		}
 		return false;
