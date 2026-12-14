@@ -159,6 +159,8 @@ public class NaturalSpeechPlugin extends Plugin {
 		updateConfigVoice(ConfigKeys.GLOBAL_NPC_VOICE, config.globalNpcVoice());
 		updateConfigVoice(ConfigKeys.SYSTEM_VOICE, config.systemVoice());
 		updateConfigVoice(ConfigKeys.TWITCH_VOICE, config.twitchVoice());
+		updateConfigVoice(ConfigKeys.NARRATOR_VOICE, config.narratorVoice());
+		updateConfigVoice(ConfigKeys.CLAN_VOICE, config.clanVoice());
 
 		log.info("NaturalSpeech plugin has started");
 	}
@@ -261,6 +263,8 @@ public class NaturalSpeechPlugin extends Plugin {
 			case ConfigKeys.GLOBAL_NPC_VOICE:
 			case ConfigKeys.SYSTEM_VOICE:
 			case ConfigKeys.TWITCH_VOICE:
+			case ConfigKeys.NARRATOR_VOICE:
+			case ConfigKeys.CLAN_VOICE:
 				log.trace("Detected voice changes from config, loading in new voices");
 				updateConfigVoice(event.getKey(), event.getNewValue());
 				break;
@@ -317,6 +321,26 @@ public class NaturalSpeechPlugin extends Plugin {
 				else {
 					log.debug("Invalid voice for {}, resetting voices.", MagicUsernames.TWITCH);
 					voiceManager.resetForUsername(MagicUsernames.TWITCH);
+				}
+				break;
+			case ConfigKeys.NARRATOR_VOICE:
+				if (voiceID != null) {
+					log.debug("Setting voice for {} to {}", MagicUsernames.NARRATOR, voiceID);
+					voiceManager.setDefaultVoiceIDForUsername(MagicUsernames.NARRATOR, voiceID);
+				}
+				else {
+					log.debug("Invalid voice for {}, resetting voices.", MagicUsernames.NARRATOR);
+					voiceManager.resetForUsername(MagicUsernames.NARRATOR);
+				}
+				break;
+			case ConfigKeys.CLAN_VOICE:
+				if (voiceID != null) {
+					log.debug("Setting voice for {} to {}", MagicUsernames.CLAN, voiceID);
+					voiceManager.setDefaultVoiceIDForUsername(MagicUsernames.CLAN, voiceID);
+				}
+				else {
+					log.debug("Invalid voice for {}, resetting voices.", MagicUsernames.CLAN);
+					voiceManager.resetForUsername(MagicUsernames.CLAN);
 				}
 				break;
 		}

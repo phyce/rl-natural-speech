@@ -97,6 +97,9 @@ public class SpeechEventHandler {
 			}
 			else if (isChatInnerVoice(message)) {
 				username = MagicUsernames.LOCAL_USER;
+				if (speechTypeFor(message) == SpeechType.EXAMINE && !config.narratorVoice().isEmpty()) {
+					username = MagicUsernames.NARRATOR;
+				}
 				distance = 0;
 				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
 				text = textToSpeech.expandShortenedPhrases(text);
@@ -108,6 +111,9 @@ public class SpeechEventHandler {
 				distance = config.distanceFadeEnabled()? getDistance(username) : 0;
 				if (config.friendsVolumeBoost() > 0 && PluginHelper.isFriend(username)) {
 					volumeBoost = config.friendsVolumeBoost();
+				}
+				if (message.getType() == ChatMessageType.CLAN_CHAT && !config.clanVoice().isEmpty()) {
+					username = MagicUsernames.CLAN;
 				}
 				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
 				voiceManager.rememberHeardPlayer(username, voiceId);
