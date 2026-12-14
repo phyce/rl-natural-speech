@@ -5,6 +5,7 @@ import dev.phyce.naturalspeech.tts.ModelRepository;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import java.awt.Dimension;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import javax.swing.GroupLayout;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -13,6 +14,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.LayoutStyle;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.ui.ColorScheme;
@@ -27,6 +29,7 @@ import net.runelite.client.util.SwingUtil;
 public class CustomModelListItem extends JPanel {
 
 	private static final int BOTTOM_LINE_HEIGHT = 16;
+	private static final int DELETE_ATTEMPTS = 4;
 
 	private final TextToSpeech textToSpeech;
 	private final ModelRepository modelRepository;
@@ -158,12 +161,21 @@ public class CustomModelListItem extends JPanel {
 		if (textToSpeech.isPiperStarted()) stopPiper();
 		textToSpeech.getModelConfig().resetPiperConfig(modelName);
 
+		modelRepository.getExecutor().execute(() -> deleteFiles(1));
+	}
+
+	private void deleteFiles(int attempt) {
 		try {
 			modelRepository.getCustomModelRepository().delete(modelName);
 		} catch (IOException e) {
+			if (attempt < DELETE_ATTEMPTS) {
+				// a piper that was just stopped can hold the .onnx open for a moment (Windows refuses the delete)
+				modelRepository.getExecutor().schedule(() -> deleteFiles(attempt + 1), 500, TimeUnit.MILLISECONDS);
+				return;
+			}
 			log.error("Failed to delete custom voice pack {}", modelName, e);
-			showError("Could not delete the files of " + modelName + ":\n" + e.getMessage()
-				+ "\n\nIf Piper was still using them, try again in a moment.");
+			SwingUtilities.invokeLater(() -> showError("Could not delete the files of " + modelName + ":\n"
+				+ e.getMessage()));
 		}
 		// rescans the folder and updates every panel
 		modelRepository.refresh();
