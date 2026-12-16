@@ -182,6 +182,7 @@ public final class PluginHelper {
 			case OBJECT_EXAMINE:
 			case WELCOME:
 			case GAMEMESSAGE:
+			case MESBOX:
 			case CONSOLE:
 			case ENGINE:
 			case BROADCAST:

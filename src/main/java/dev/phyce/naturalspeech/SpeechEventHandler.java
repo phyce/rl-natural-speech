@@ -137,6 +137,10 @@ public class SpeechEventHandler {
 		}
 
 		text = TextUtil.removeNumericCommas(text);
+		if (message.getType() == ChatMessageType.MESBOX) {
+			speakMessageBox(voiceId, text);
+			return;
+		}
 		textToSpeech.speak(voiceId, text, distance, volumeBoost, username);
 	}
 
@@ -225,9 +229,29 @@ public class SpeechEventHandler {
 	private void onWidgetClosed(WidgetClosed event) {
 		if (!config.cutOffDialogOnSkip()) return;
 		int group = event.getGroupId();
-		if (group == InterfaceID.DIALOG_NPC || group == InterfaceID.DIALOG_PLAYER) {
+		if (group == InterfaceID.DIALOG_NPC || group == InterfaceID.DIALOG_PLAYER || MESSAGE_BOX_GROUPS.contains(group)) {
 			textToSpeech.silenceQueue(MagicUsernames.DIALOG);
 		}
+	}
+
+	// Chatbox boxes whose text arrives as a MESBOX chat message: the message box, the item/object picture box
+	// (spirit tree teleport, chest loot) and the two-picture box. Only used to cut speech off when one closes.
+	private static final Set<Integer> MESSAGE_BOX_GROUPS = Set.of(
+		net.runelite.api.gameval.InterfaceID.MESSAGEBOX,
+		net.runelite.api.gameval.InterfaceID.OBJECTBOX,
+		net.runelite.api.gameval.InterfaceID.OBJECTBOX_DOUBLE
+	);
+
+	// Message boxes have no speaker, so they use the system voice, but they go on the dialog queue so skipping
+	// them interrupts like NPC dialog. Wait for tick end like the dialog widgets: the MESBOX message can arrive
+	// before the previous dialog closes, and that close silences the dialog queue.
+	private void speakMessageBox(VoiceID voiceId, String text) {
+		clientThread.invokeAtTickEnd(() -> {
+			if (config.cutOffDialogOnSkip()) {
+				textToSpeech.silenceQueue(MagicUsernames.DIALOG);
+			}
+			textToSpeech.speak(voiceId, text, 0, MagicUsernames.DIALOG);
+		});
 	}
 
 	@Subscribe(priority=-1)
@@ -326,6 +350,7 @@ public class SpeechEventHandler {
 			case CLAN_GIM_FORM_GROUP:
 			case CLAN_GIM_GROUP_WITH:
 			case GAMEMESSAGE:
+			case MESBOX:
 				return true;
 			default:
 				return false;
