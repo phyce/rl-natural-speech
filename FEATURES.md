@@ -35,7 +35,7 @@ Intergrated with [Spam Filter](https://runelite.net/plugin-hub/show/spamfilter) 
 `::checkvoice` - Use this command to check your own currently set voices or the voice of another player.<br>
 **Example**: `::checkvoice zezima`
 
-`::nslogger` - Use this to change the logging level. Available options - `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`.<br>
+`::nslogger` - Use this to change the logging level. Available options - `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`. It changes the same **Logging level** setting found under **Advanced** in the plugin's configuration, so the level is saved between sessions. Use `::nslogger` without a level to see the current one.<br>
 **Example**: `::nslogger TRACE` 
 
 

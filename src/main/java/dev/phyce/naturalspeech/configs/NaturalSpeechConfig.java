@@ -1,6 +1,7 @@
 package dev.phyce.naturalspeech.configs;
 
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.enums.LoggerLevel;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
@@ -55,6 +56,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String LOGGER_LEVEL = "loggerLevel";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -594,6 +596,27 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=32, max=16384)
 	default int elevenLabsCacheSize() {
 		return 256;
+	}
+	//</editor-fold>
+
+	//<editor-fold desc="> Advanced Settings">
+	@ConfigSection(
+		name="Advanced",
+		description="Troubleshooting settings",
+		position=5,
+		closedByDefault=true
+	)
+	String advancedSection = "advancedSection";
+
+	@ConfigItem(
+		position=1,
+		keyName=ConfigKeys.LOGGER_LEVEL,
+		name="Logging level",
+		description="How much detail Natural Speech writes to the client log. Debug and Trace help with bug reports. The ::nslogger chat command changes this same setting.",
+		section=advancedSection
+	)
+	default LoggerLevel loggerLevel() {
+		return LoggerLevel.INFO;
 	}
 	//</editor-fold>
 }

@@ -11,6 +11,7 @@ import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
 import dev.phyce.naturalspeech.configs.NaturalSpeechRuntimeConfig;
 import dev.phyce.naturalspeech.downloader.Downloader;
 import dev.phyce.naturalspeech.helpers.PluginHelper;
+import dev.phyce.naturalspeech.helpers.PluginLoggerLevel;
 import dev.phyce.naturalspeech.spamdetection.ChatFilterPluglet;
 import dev.phyce.naturalspeech.spamdetection.SpamFilterPluglet;
 import dev.phyce.naturalspeech.tts.MagicUsernames;
@@ -107,6 +108,14 @@ public class NaturalSpeechPlugin extends Plugin {
 	public void startUp() {
 
 		migrateLegacyConfigGroup();
+
+		// -Dnslogger (applied in the static block) wins over the saved setting for this session, without changing it
+		if (System.getProperty("nslogger") == null) {
+			PluginLoggerLevel.apply(config.loggerLevel());
+		}
+		else {
+			log.info("nslogger VM property is set, ignoring the saved logging level ({})", config.loggerLevel());
+		}
 
 		runtimeConfig = injector.getInstance(NaturalSpeechRuntimeConfig.class);
 		textToSpeech = injector.getInstance(TextToSpeech.class);
@@ -268,6 +277,11 @@ public class NaturalSpeechPlugin extends Plugin {
 			case ConfigKeys.ELEVENLABS_API_KEY:
 				log.trace("Detected ElevenLabs API key change, reloading ElevenLabs");
 				textToSpeech.reloadElevenLabs();
+				break;
+
+			case ConfigKeys.LOGGER_LEVEL:
+				// no-op when ::nslogger already applied this level before saving it
+				PluginLoggerLevel.apply(config.loggerLevel());
 				break;
 		}
 
