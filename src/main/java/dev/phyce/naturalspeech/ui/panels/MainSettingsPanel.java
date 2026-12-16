@@ -80,6 +80,7 @@ public class MainSettingsPanel extends PluginPanel {
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
 	private final List<ModelRepository.ModelRepositoryListener> modelRepositoryListeners;
 	private final List<TextToSpeech.TextToSpeechListener> textToSpeechListeners = new ArrayList<>();
+	private final SpeechSourceFallback speechSourceFallback;
 	private final Runnable statusListener = () -> SwingUtilities.invokeLater(this::refreshStatus);
 	private final Runnable speechGenerationListener = () -> SwingUtilities.invokeLater(this::refreshSpeechGeneration);
 	private final JPanel speechGenerationList = new JPanel(new DynamicGridLayout(0, 1, 0, 3));
@@ -115,6 +116,8 @@ public class MainSettingsPanel extends PluginPanel {
 		this.runtimeConfig = runtimeConfig;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
 		this.modelRepositoryListeners = new ArrayList<>();
+		this.speechSourceFallback =
+			new SpeechSourceFallback(modelRepository, textToSpeech, elevenLabsVoiceRepository, voiceManager);
 
 		this.setLayout(new BorderLayout());
 		this.setBackground(ColorScheme.DARKER_GRAY_COLOR);
@@ -187,6 +190,7 @@ public class MainSettingsPanel extends PluginPanel {
 		});
 		elevenLabsVoiceRepository.addListener(statusListener);
 		elevenLabsVoiceRepository.addListener(speechGenerationListener);
+		textToSpeech.getModelConfig().addModelEnabledListener(speechGenerationListener);
 
 		refreshStatus();
 		refreshSpeechGeneration();
@@ -381,7 +385,7 @@ public class MainSettingsPanel extends PluginPanel {
 		for (SpeechType speechType : enabledTypes) {
 			speechGenerationList.add(new JLabel(speechType.toString()));
 
-			JComboBox<VoiceSource> box = sourceBox(sources, voiceManager.getSource(speechType));
+			JComboBox<VoiceSource> box = sourceBox(sources, speechSourceFallback.select(speechType, sources));
 			box.addActionListener(event -> {
 				VoiceSource source = (VoiceSource) box.getSelectedItem();
 				if (source != null) voiceManager.setSource(speechType, source);
@@ -398,7 +402,8 @@ public class MainSettingsPanel extends PluginPanel {
 		sources.add(VoiceSource.PIPER);
 		for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
 			try {
-				if (modelRepository.hasModelLocal(modelURL.getModelName())) {
+				if (modelRepository.hasModelLocal(modelURL.getModelName()) &&
+					textToSpeech.getModelConfig().isModelEnabled(modelURL.getModelName())) {
 					sources.add(VoiceSource.ofModel(modelURL.getModelName()));
 				}
 			} catch (IOException ignored) {
@@ -406,7 +411,6 @@ public class MainSettingsPanel extends PluginPanel {
 		}
 
 		if (elevenLabsVoiceRepository.hasApiKey()) {
-			sources.add(VoiceSource.ELEVENLABS);
 			for (ElevenLabsModel model : elevenLabsVoiceRepository.getEnabledModels()) {
 				sources.add(VoiceSource.ofModel(model.getId()));
 			}
@@ -671,6 +675,7 @@ public class MainSettingsPanel extends PluginPanel {
 		}
 		elevenLabsVoiceRepository.removeListener(statusListener);
 		elevenLabsVoiceRepository.removeListener(speechGenerationListener);
+		textToSpeech.getModelConfig().removeModelEnabledListener(speechGenerationListener);
 	}
 
 	@Override

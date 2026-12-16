@@ -49,6 +49,6 @@ public class VoiceSource {
 
 	@Override
 	public String toString() {
-		return modelName == null ? engine.toString() : engine + ": " + getModelLabel();
+		return modelName == null ? engine + " - all" : engine + ": " + getModelLabel();
 	}
 }

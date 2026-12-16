@@ -5,6 +5,7 @@ import dev.phyce.naturalspeech.configs.json.ttsconfigs.ModelConfigDatum;
 import dev.phyce.naturalspeech.configs.json.ttsconfigs.PiperConfigDatum;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.http.api.RuneLiteAPI;
@@ -13,6 +14,7 @@ import net.runelite.http.api.RuneLiteAPI;
 public class ModelConfig {
 
 	private final List<PiperConfig> piperConfigs;
+	private final List<Runnable> modelEnabledListeners = new CopyOnWriteArrayList<>();
 
 	public static ModelConfig fromDatum(ModelConfigDatum datum) {
 		return new ModelConfig(datum);
@@ -73,6 +75,7 @@ public class ModelConfig {
 		for (PiperConfig p : piperConfigs) {
 			if (p.getModelName().equals(modelName)) {
 				p.setEnabled(enabled);
+				notifyModelEnabledListeners();
 				return;
 			}
 		}
@@ -101,6 +104,25 @@ public class ModelConfig {
 		// existing config wasn't found, make new
 		PiperConfigDatum piperDatum = new PiperConfigDatum(modelName, false, 1);
 		piperConfigs.add(PiperConfig.fromDatum(piperDatum));
+		notifyModelEnabledListeners();
+	}
+
+	/**
+	 * Called when a voice pack is switched on or off, or reset (download, remove).
+	 * Not always called on the EDT, so listeners must hop threads themselves.
+	 */
+	public void addModelEnabledListener(Runnable listener) {
+		modelEnabledListeners.add(listener);
+	}
+
+	public void removeModelEnabledListener(Runnable listener) {
+		modelEnabledListeners.remove(listener);
+	}
+
+	private void notifyModelEnabledListeners() {
+		for (Runnable listener : modelEnabledListeners) {
+			listener.run();
+		}
 	}
 
 }

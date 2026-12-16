@@ -70,6 +70,8 @@ public class VoiceExplorerPanel extends PluginPanel {
 	private final ModelRepository.ModelRepositoryListener modelRepositoryListener;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
 	private final Runnable elevenLabsListener;
+	// Piper voice packs that were switched on when the list was built
+	private Set<String> listedPiperModels = Set.of();
 
 	@Inject
 	public VoiceExplorerPanel(ModelRepository modelRepository, TextToSpeech textToSpeech,
@@ -182,8 +184,10 @@ public class VoiceExplorerPanel extends PluginPanel {
 		modelSections.clear();
 		sectionListPanel.removeAll();
 
+		listedPiperModels = enabledPiperModels();
 		CollapsibleSection piperSection = buildEngineSection("Piper", "Voices that run on your computer.", "piper", true);
 		for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
+			if (!listedPiperModels.contains(modelURL.getModelName())) continue;
 			try {
 				if (modelRepository.hasModelLocal(modelURL.getModelName())) {
 					buildSpeakerSegmentForVoice(piperSection, modelURL);
@@ -212,6 +216,13 @@ public class VoiceExplorerPanel extends PluginPanel {
 		if (singleSectionBox.isSelected()) collapseExtraSections();
 		searchFilter(searchBar.getText());
 		sectionListPanel.repaint();
+	}
+
+	private Set<String> enabledPiperModels() {
+		return modelRepository.getModelURLS().stream()
+			.map(ModelRepository.ModelURL::getModelName)
+			.filter(textToSpeech.getModelConfig()::isModelEnabled)
+			.collect(Collectors.toSet());
 	}
 
 	private void addVoiceListItem(CollapsibleSection modelSection, VoiceListItem speakerItem) {
@@ -337,6 +348,15 @@ public class VoiceExplorerPanel extends PluginPanel {
 		modelSections.forEach((section, items) -> section.setVisible(items.stream().anyMatch(Component::isVisible)));
 		engineSections.forEach((section, models) -> section.setVisible(models.stream().anyMatch(Component::isVisible)));
 		sectionListPanel.revalidate();
+	}
+
+	// Voice packs are switched on and off in the settings tab, so catch up when this tab is opened.
+	// Not rebuilt on every toggle: that would churn the voice rows' TextToSpeech listeners on the EDT
+	// while the toggle's Piper start/exit events walk the same list on the client thread.
+	@Override
+	public void onActivate() {
+		super.onActivate();
+		if (!listedPiperModels.equals(enabledPiperModels())) buildSpeakerList();
 	}
 
 	public void shutdown() {
