@@ -6,6 +6,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +31,10 @@ import lombok.extern.slf4j.Slf4j;
  * For Natural Speech, users download the Piper executable through GitHub with the browser, so the executables are
  * flagged with com.apple.quarantine.
  *
- * Using xattr, Natural Speech removes the flags from the piper folder (piper and its libraries) in order to execute.
+ * Using xattr, Natural Speech removes the flags from piper and its libraries in order to execute.
+ * If piper sits in an extracted Piper folder (it has espeak-ng-data), the whole folder is un-quarantined.
+ * Otherwise, or if that folder is the home folder or directly inside it (like ~/Downloads), only piper and the
+ * *.dylib files next to it are, so unrelated downloads keep their quarantine.
  * https://opensource.apple.com/source/xnu/xnu-1504.15.3/bsd/sys/xattr.h.auto.html
  */
 @Slf4j
@@ -36,6 +43,8 @@ public class MacUnquarantine {
 	private static final String QUARANTINE_ATTRIBUTE = "com.apple.quarantine";
 	// xattr ships with macOS at this path; use it so a different xattr earlier on PATH (pip, Homebrew) isn't picked up
 	private static final String SYSTEM_XATTR = "/usr/bin/xattr";
+	// every Piper macOS release extracts to a folder holding piper, its libraries and this data folder
+	private static final String ESPEAK_DATA_FOLDER = "espeak-ng-data";
 	private static final long XATTR_TIMEOUT_SECONDS = 10;
 	private static final int MAX_LOGGED_OUTPUT_LINES = 20;
 
@@ -57,29 +66,114 @@ public class MacUnquarantine {
 			return false;
 		}
 
-		// Un-quarantine the whole piper folder, so the executable and whatever library versions this Piper build
-		// ships with are covered, without listing file names.
-		Path piperFolder = piperExePath.toAbsolutePath().getParent();
+		// Use the real location, so a symlinked path still un-quarantines the files piper actually loads
+		Path piperExe;
+		try {
+			piperExe = piperExePath.toRealPath();
+		} catch (IOException e) {
+			piperExe = piperExePath.toAbsolutePath();
+		}
+		Path piperFolder = piperExe.getParent();
 		if (piperFolder == null) {
 			log.error("Un-quarantining, but piper has no parent folder: {}", piperExePath);
 			return false;
 		}
 
+		List<String> arguments = new ArrayList<>();
+		if (isPiperFolderSafeToRecurse(piperFolder)) {
+			// -r: act on the folder and everything inside it
+			// -s: act on symbolic links themselves, so a link can't reach a file outside the folder
+			// -d: delete only the quarantine attribute (-c would clear every attribute, which we don't want)
+			// With -r, xattr skips files that don't have the attribute, so an already un-quarantined folder exits with 0.
+			arguments.add("-r");
+			arguments.add("-s");
+			arguments.add("-d");
+			arguments.add(QUARANTINE_ATTRIBUTE);
+			arguments.add(piperFolder.toString());
+		}
+		else {
+			// Only piper and the libraries next to it, whatever versions this Piper build ships with.
+			arguments.add("-d");
+			arguments.add(QUARANTINE_ATTRIBUTE);
+			arguments.add(piperExe.toString());
+			arguments.addAll(listLibraries(piperFolder));
+		}
+
+		return runXattr(arguments, piperFolder);
+	}
+
+	/**
+	 * The whole folder is only un-quarantined when it looks like an extracted Piper release,
+	 * and never when it is the home folder, a folder above it, or a folder directly in it (Downloads, Desktop, ...).
+	 */
+	private static boolean isPiperFolderSafeToRecurse(Path piperFolder) {
+		if (isHomeOrDirectlyInHome(piperFolder)) {
+			log.debug("Un-quarantining only piper and its libraries, {} is the home folder or directly in it.",
+				piperFolder);
+			return false;
+		}
+
+		if (!Files.isDirectory(piperFolder.resolve(ESPEAK_DATA_FOLDER), LinkOption.NOFOLLOW_LINKS)) {
+			log.debug("Un-quarantining only piper and its libraries, {} has no {} folder.",
+				piperFolder, ESPEAK_DATA_FOLDER);
+			return false;
+		}
+
+		return true;
+	}
+
+	private static boolean isHomeOrDirectlyInHome(Path folder) {
+		String homeProperty = System.getProperty("user.home");
+		if (homeProperty == null || homeProperty.isEmpty()) {
+			return true; // can't tell, so don't recurse
+		}
+
+		try {
+			Path home = Path.of(homeProperty).toRealPath();
+			// the home folder or a folder above it, like /Users or /
+			for (Path ancestor = home; ancestor != null; ancestor = ancestor.getParent()) {
+				if (Files.isSameFile(ancestor, folder)) return true;
+			}
+			// a folder directly in the home folder, like ~/Downloads, ~/Desktop (and the default ~/piper)
+			Path parent = folder.getParent();
+			return parent != null && Files.isSameFile(parent, home);
+		} catch (IOException | InvalidPathException e) {
+			log.debug("Un-quarantining, could not resolve the home folder {}", homeProperty, e);
+			return true; // can't tell, so don't recurse
+		}
+	}
+
+	private static List<String> listLibraries(Path piperFolder) {
+		List<String> libraries = new ArrayList<>();
+		try (DirectoryStream<Path> dylibs = Files.newDirectoryStream(piperFolder, "*.dylib")) {
+			for (Path dylib : dylibs) {
+				// symlinks (libespeak-ng.dylib -> libespeak-ng.1.dylib -> ...) point at files that are listed anyway
+				if (Files.isRegularFile(dylib, LinkOption.NOFOLLOW_LINKS)) {
+					libraries.add(dylib.toString());
+				}
+			}
+		} catch (IOException e) {
+			log.error("Un-quarantining, but could not list the libraries in {}", piperFolder, e);
+		}
+		return libraries;
+	}
+
+	private static boolean runXattr(List<String> arguments, Path piperFolder) {
 		String xattrProgram = new File(SYSTEM_XATTR).canExecute() ? SYSTEM_XATTR : "xattr";
 
-		// -r: act on the folder and everything inside it
-		// -d: delete only the quarantine attribute (-c would clear every attribute, which we don't want)
-		// With -r, xattr skips files that don't have the attribute, so an already un-quarantined folder exits with 0.
+		List<String> command = new ArrayList<>();
+		command.add(xattrProgram);
+		command.addAll(arguments);
 		ProcessBuilder xattr = new ProcessBuilder()
-			.command(xattrProgram, "-r", "-d", QUARANTINE_ATTRIBUTE, piperFolder.toString())
+			.command(command)
 			.redirectErrorStream(true);
-		String command = String.join(" ", xattr.command());
+		String commandText = String.join(" ", command);
 
 		Process process;
 		try {
 			process = xattr.start();
 		} catch (IOException e) {
-			log.error("Un-quarantining, but could not run {}", command, e);
+			log.error("Un-quarantining, but could not run {}", commandText, e);
 			return false;
 		}
 
@@ -92,14 +186,15 @@ public class MacUnquarantine {
 		try {
 			if (!process.waitFor(XATTR_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
 				process.destroyForcibly();
-				log.error("Un-quarantining, but {} did not finish within {} seconds.", command, XATTR_TIMEOUT_SECONDS);
+				log.error("Un-quarantining, but {} did not finish within {} seconds.", commandText,
+					XATTR_TIMEOUT_SECONDS);
 				return false;
 			}
 			outputReader.join(TimeUnit.SECONDS.toMillis(1));
 		} catch (InterruptedException e) {
 			process.destroyForcibly();
 			Thread.currentThread().interrupt();
-			log.error("Un-quarantining, but was interrupted while waiting for {}", command);
+			log.error("Un-quarantining, but was interrupted while waiting for {}", commandText);
 			return false;
 		}
 
@@ -109,14 +204,14 @@ public class MacUnquarantine {
 			return true;
 		}
 
-		// Some xattr versions report files without the attribute as "No such xattr" and exit with 1.
-		// Nothing was quarantined there, so that is not a failure.
+		// Without -r, xattr reports each file that has no quarantine attribute as "No such xattr" and exits with 1.
+		// That is normal on every start after the first one, and nothing was quarantined there, so it is not a failure.
 		if (output.onlyMissingAttribute()) {
 			log.debug("Un-quarantined {} (some files had no quarantine attribute)", piperFolder);
 			return true;
 		}
 
-		log.error("Un-quarantining, but {} exited with code {}:\n{}", command, exitCode, output);
+		log.error("Un-quarantining, but {} exited with code {}:\n{}", commandText, exitCode, output);
 		return false;
 	}
 
