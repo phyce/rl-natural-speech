@@ -211,7 +211,7 @@ public class MainSettingsPanel extends PluginPanel {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				try {
-					LinkBrowser.browse("https://github.com/phyce/rl-natural-speech/tree/master-1.2");
+					LinkBrowser.browse("https://github.com/phyce/rl-natural-speech#readme");
 				} catch (Exception ex) {
 					log.error("Error opening instruction link.", ex);
 				}
