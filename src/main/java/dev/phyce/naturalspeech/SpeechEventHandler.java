@@ -51,11 +51,13 @@ public class SpeechEventHandler {
 	private final MessageDuplicateSuppressor duplicateSuppressor;
 
 	private final ClientThread clientThread;
+	private final DialogFocus dialogFocus;
 
 	@Inject
 	public SpeechEventHandler(Client client, TextToSpeech textToSpeech, NaturalSpeechConfig config,
 							  VoiceManager voiceManager, MuteManager muteManager, SpamDetection spamDetection,
-							  MessageDuplicateSuppressor duplicateSuppressor, ClientThread clientThread) {
+							  MessageDuplicateSuppressor duplicateSuppressor, ClientThread clientThread,
+							  DialogFocus dialogFocus) {
 		this.client = client;
 		this.textToSpeech = textToSpeech;
 		this.config = config;
@@ -65,6 +67,7 @@ public class SpeechEventHandler {
 		this.duplicateSuppressor = duplicateSuppressor;
 
 		this.clientThread = clientThread;
+		this.dialogFocus = dialogFocus;
 	}
 
 	@Subscribe(priority=-100)
@@ -137,11 +140,12 @@ public class SpeechEventHandler {
 		}
 
 		text = TextUtil.removeNumericCommas(text);
-		textToSpeech.speak(voiceId, text, distance, volumeBoost, username);
+		textToSpeech.speak(voiceId, text, distance, volumeBoost, dialogFocus.otherSpeechVolumeOffsetDb(), username);
 	}
 
 	@Subscribe(priority=-100)
 	private void onWidgetLoaded(WidgetLoaded event) {
+		dialogFocus.onWidgetLoaded(event.getGroupId());
 		if (event.getGroupId() == InterfaceID.DIALOG_PLAYER) {
 			if (!config.playerDialogEnabled()) return;
 			VoiceSource source = voiceManager.getSource(SpeechType.PLAYER_DIALOG);
@@ -223,6 +227,7 @@ public class SpeechEventHandler {
 
 	@Subscribe
 	private void onWidgetClosed(WidgetClosed event) {
+		dialogFocus.onWidgetClosed(event.getGroupId());
 		if (!config.cutOffDialogOnSkip()) return;
 		int group = event.getGroupId();
 		if (group == InterfaceID.DIALOG_NPC || group == InterfaceID.DIALOG_PLAYER) {
@@ -239,6 +244,8 @@ public class SpeechEventHandler {
 			VoiceSource source = voiceManager.getSource(SpeechType.NPC_OVERHEAD);
 			if (isAreaDisabled()) return;
 			NPC npc = (NPC) event.getActor();
+			if (config.suppressOverheadDuringDialog() && dialogFocus.isInDialogWith(npc)) return;
+			if (dialogFocus.isMutingOtherSpeech()) return;
 
 			if (isBossNpc(npc)) return;
 			if (BossRegions.inBossRegion(client)) return;
@@ -256,7 +263,7 @@ public class SpeechEventHandler {
 			try {
 				voiceID = voiceManager.getVoiceIDFromNPCId(npc.getId(), npc.getName(), source);
 				voiceManager.rememberHeardNpc(npc.getId(), npc.getName(), voiceID);
-				textToSpeech.speak(voiceID, text, distance, npc.getName());
+				textToSpeech.speak(voiceID, text, distance, 0, dialogFocus.otherSpeechVolumeOffsetDb(), npc.getName());
 			} catch (VoiceSelectionOutOfOption e) {
 				log.debug(
 					"Voice Selection ran out of options for NPC. No suitable active voice found NPC ID:{} NPC name:{}",
@@ -375,6 +382,11 @@ public class SpeechEventHandler {
 		// dialog messages are handled in onWidgetLoad
 		if (message.getType() == ChatMessageType.DIALOG) return true;
 		if (isAlwaysMuted(message.getType())) return true;
+
+		if (dialogFocus.isMutingOtherSpeech()) {
+			log.trace("Muting message. A dialog is open or being read out. Message:{}", message.getMessage());
+			return true;
+		}
 
 		if (config.friendsOnlyMode() && isChatOtherPlayerVoice(message) && !isFriend(message)) {
 			log.trace("Muting message. Friends-only mode and sender is not a friend. Message:{}", message.getMessage());

@@ -29,8 +29,10 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.CheckForNull;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -159,6 +161,14 @@ public class TextToSpeech {
 
 	public void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speak(voiceID, text, distance, volumeBoostPercent, 0, audioQueueName);
+	}
+
+	/**
+	 * @param volumeOffsetDb added to the final volume, for example to lower other speech while a dialog plays
+	 */
+	public void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, float volumeOffsetDb,
+		String audioQueueName) throws ModelLocalUnavailableException, PiperNotActiveException {
 		assert distance >= 0;
 		try {
 			boolean isElevenLabs = voiceID.getEngine() == SpeechEngine.ELEVENLABS;
@@ -178,6 +188,7 @@ public class TextToSpeech {
 
 			int generation = MagicUsernames.DIALOG.equals(audioQueueName) ? dialogGen.get() : -1;
 			float volume = getVolumeWithDistance(distance, volumeBoostPercent);
+			if (volumeOffsetDb != 0) volume = Math.max(-80, volume + volumeOffsetDb);
 
 			if (isElevenLabs) {
 				ElevenLabsEngine engine = elevenLabsEngine;
@@ -304,6 +315,24 @@ public class TextToSpeech {
 			namedAudioQueueMaps.add(engine.getNamedAudioQueueMap());
 		}
 		return namedAudioQueueMaps;
+	}
+
+	public boolean isQueuePlaying(String queueName) {
+		for (Map<String, AudioQueue> namedAudioQueueMap : namedAudioQueueMaps()) {
+			AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+			if (audioQueue != null && audioQueue.isPlaying()) return true;
+		}
+		return false;
+	}
+
+	public void silenceQueuesExcept(Set<String> keptQueueNames) {
+		Set<String> queueNames = new HashSet<>();
+		for (Map<String, AudioQueue> namedAudioQueueMap : namedAudioQueueMaps()) {
+			queueNames.addAll(namedAudioQueueMap.keySet());
+		}
+		for (String queueName : queueNames) {
+			if (!keptQueueNames.contains(queueName)) silenceQueue(queueName);
+		}
 	}
 	//</editor-fold>
 
