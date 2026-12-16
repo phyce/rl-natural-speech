@@ -1,11 +1,13 @@
 package dev.phyce.naturalspeech.configs;
 
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.enums.CrowdMode;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(CONFIG_GROUP)
 public interface NaturalSpeechConfig extends Config {
@@ -55,6 +57,13 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String SYSTEM_VOLUME = "systemVolume";
+		public static final String PLAYER_VOLUME = "playerVolume";
+		public static final String NPC_VOLUME = "npcVolume";
+		public static final String FRIENDS_VOLUME_BOOST_ONLY_IN_CROWDS = "friendsVolumeBoostOnlyInCrowds";
+		public static final String CROWD_MODE = "crowdMode";
+		public static final String CROWD_VOLUME_REDUCTION = "crowdVolumeReduction";
+		public static final String CROWD_FRIENDS_EXEMPT = "crowdFriendsExempt";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -211,6 +220,58 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	// The volume settings below share a position with the setting they belong to.
+	// RuneLite sorts equal positions by name, so they show right under it.
+	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.SYSTEM_VOLUME,
+		name="System volume",
+		description="Volume of system messages, examine text and trade requests, as a percentage of master volume",
+		section=generalSettingsSection
+	)
+	@Range(min=0, max=100)
+	@Units(Units.PERCENT)
+	default int systemVolume() {
+		return 100;
+	}
+
+	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.PLAYER_VOLUME,
+		name="Player volume",
+		description="Volume of player chat, including your own messages and Twitch chat, as a percentage of master volume",
+		section=generalSettingsSection
+	)
+	@Range(min=0, max=100)
+	@Units(Units.PERCENT)
+	default int playerVolume() {
+		return 100;
+	}
+
+	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.NPC_VOLUME,
+		name="NPC volume",
+		description="Volume of NPC overhead text and dialogs (including your own lines in a dialog), as a percentage of master volume",
+		section=generalSettingsSection
+	)
+	@Range(min=0, max=100)
+	@Units(Units.PERCENT)
+	default int npcVolume() {
+		return 100;
+	}
+
+	@ConfigItem(
+		position=8,
+		keyName=ConfigKeys.FRIENDS_VOLUME_BOOST_ONLY_IN_CROWDS,
+		name="Only boost friends in crowds",
+		description="Only apply the friends volume boost when it's crowded (more players around you than 'Crowds larger than' in Mute)",
+		section=generalSettingsSection
+	)
+	default boolean friendsVolumeBoostOnlyInCrowds() {
+		return false;
 	}
 
 	//	@ConfigItem(
@@ -496,11 +557,48 @@ public interface NaturalSpeechConfig extends Config {
 		position=7,
 		keyName=ConfigKeys.MUTE_CROWDS,
 		name="Crowds larger than",
-		description="When there are more players than the specified number around you, TTS will not trigger. 0 for no limit.",
+		description="When there are more players than the specified number around you, TTS will not trigger (or is lowered, see 'When crowded'). 0 for no limit.",
 		section=muteOptionsSection
 	)
 	default int muteCrowds() {
 		return 0;
+	}
+
+	// The crowd settings below share position 7 with 'Crowds larger than'.
+	// RuneLite sorts equal positions by name, so they show right under it.
+	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.CROWD_MODE,
+		name="When crowded",
+		description="What happens to messages when there are more players around you than 'Crowds larger than': mute them, or play them quieter",
+		section=muteOptionsSection
+	)
+	default CrowdMode crowdMode() {
+		return CrowdMode.MUTE;
+	}
+
+	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.CROWD_VOLUME_REDUCTION,
+		name="When crowded, lower by",
+		description="How much quieter messages get in crowds when 'When crowded' is set to Lower volume",
+		section=muteOptionsSection
+	)
+	@Range(min=0, max=100)
+	@Units(Units.PERCENT)
+	default int crowdVolumeReduction() {
+		return 50;
+	}
+
+	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.CROWD_FRIENDS_EXEMPT,
+		name="When crowded, spare friends",
+		description="Messages from friends are not muted or lowered in crowds",
+		section=muteOptionsSection
+	)
+	default boolean crowdFriendsExempt() {
+		return false;
 	}
 
 	//</editor-fold>
