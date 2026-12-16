@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
@@ -55,6 +56,8 @@ public class NaturalSpeechPlugin extends Plugin {
 	private NaturalSpeechConfig config;
 	@Inject
 	private EventBus eventBus;
+	@Inject
+	private ClientThread clientThread;
 
 	//</editor-fold>
 
@@ -152,7 +155,8 @@ public class NaturalSpeechPlugin extends Plugin {
 		}
 
 		if (config.autoStart()) {
-			textToSpeech.startAll();
+			// startUp runs on the Swing thread, Piper start/stop belongs on the client thread that reads the voice lists
+			clientThread.invokeLater(textToSpeech::startAll);
 		}
 
 		updateConfigVoice(ConfigKeys.PERSONAL_VOICE, config.personalVoiceID());
