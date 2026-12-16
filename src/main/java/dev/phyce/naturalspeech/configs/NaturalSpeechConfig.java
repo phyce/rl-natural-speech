@@ -55,6 +55,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String MAX_VOICES_AT_ONCE = "maxVoicesAtOnce";
+		public static final String MAX_HEARING_DISTANCE = "maxHearingDistance";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -205,12 +207,37 @@ public interface NaturalSpeechConfig extends Config {
 		position=13,
 		keyName=ConfigKeys.SEQUENTIAL_PLAYBACK_QUEUE_SIZE,
 		name="Max queued messages",
-		description="How many messages to keep in the queue when single message queue is enabled",
+		description="How many messages to keep in the queue when single message queue or max voices at once is on",
 		section=generalSettingsSection
 	)
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.MAX_VOICES_AT_ONCE,
+		name="Max voices at once",
+		description="How many voices can speak at the same time, the rest wait their turn. 0 for no limit." +
+			" Dialog is never held back. Single public message queue overrides this with 1.",
+		section=generalSettingsSection
+	)
+	@Range(min=0, max=20)
+	default int maxVoicesAtOnce() {
+		return 0;
+	}
+
+	@ConfigItem(
+		position=15,
+		keyName=ConfigKeys.MAX_HEARING_DISTANCE,
+		name="Max hearing distance",
+		description="Skip public chat and NPC overhead text from further away than this many tiles. 0 for no limit.",
+		section=generalSettingsSection
+	)
+	@Range(min=0, max=100)
+	default int maxHearingDistance() {
+		return 0;
 	}
 
 	//	@ConfigItem(

@@ -241,6 +241,7 @@ public class SpeechEventHandler {
 			NPC npc = (NPC) event.getActor();
 
 			if (isBossNpc(npc)) return;
+			if (isBeyondHearingDistance(npc)) return;
 			if (BossRegions.inBossRegion(client)) return;
 			if (!muteManager.isNpcAllowed(npc)) return;
 			if (duplicateSuppressor.shouldSuppress("npc:" + npc.getName(), event.getOverheadText())) return;
@@ -406,6 +407,11 @@ public class SpeechEventHandler {
 			return true;
 		}
 
+		if (isBeyondHearingDistance(message)) {
+			log.trace("Muting message. Speaker is beyond max hearing distance. Message:{}", message.getMessage());
+			return true;
+		}
+
 		if (isSelfMuted(message)) {
 			log.trace("Muting message. Self muted. Message:{}", message.getMessage());
 			return true;
@@ -463,6 +469,21 @@ public class SpeechEventHandler {
 		if (config.muteGrandExchange() && inGrandExchange(client.getLocalPlayer().getWorldLocation())) return true;
 
 		return false;
+	}
+
+	// Only public chat has a speaker standing somewhere, private, clan and friends chat are never skipped
+	private boolean isBeyondHearingDistance(ChatMessage message) {
+		if (config.maxHearingDistance() <= 0) return false;
+		if (message.getType() != ChatMessageType.PUBLICCHAT && message.getType() != ChatMessageType.MODCHAT) return false;
+		return isBeyondHearingDistance(PluginHelper.findPlayerWithUsername(message.getName()));
+	}
+
+	// Speakers that can't be found are never skipped
+	private boolean isBeyondHearingDistance(net.runelite.api.Actor speaker) {
+		int maxDistance = config.maxHearingDistance();
+		Player localPlayer = client.getLocalPlayer();
+		if (maxDistance <= 0 || speaker == null || localPlayer == null || speaker == localPlayer) return false;
+		return localPlayer.getWorldLocation().distanceTo2D(speaker.getWorldLocation()) > maxDistance;
 	}
 
 	public boolean isMessageTypeDisabledInConfig(ChatMessage message) {
