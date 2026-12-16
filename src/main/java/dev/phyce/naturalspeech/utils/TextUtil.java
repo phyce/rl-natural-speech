@@ -1,10 +1,12 @@
 package dev.phyce.naturalspeech.utils;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.runelite.client.util.Text;
 
 public final class TextUtil {
 
@@ -164,12 +166,44 @@ public final class TextUtil {
 		return input.replaceAll("<[^>]+>", "");
 	}
 
-	private static final Pattern CHAT_TAG_PATTERN = Pattern.compile("<(?!lt>|gt>)[^>]+>");
+	// Game variables: <int_0=115000000> defines a value and shows nothing, <int_0> or <int_0:spacer> shows it.
+	// Seen names: int_0, int_kd, long_net, str_quest_name_0. The underscore keeps col, img, br, lt, gt, at, str apart.
+	private static final Pattern VARIABLE_TAG_PATTERN =
+		Pattern.compile("<([a-z]+_[a-z0-9_]+)(?:=([^>]*)|:[a-z0-9_]+)?>");
+	// Colour macros such as @mes_hl_red@ or @ach_comp@. A typed '@' arrives escaped as <at>, so player text is safe.
+	private static final Pattern COLOUR_MACRO_PATTERN = Pattern.compile("@[a-z][a-z0-9_]*@");
+	private static final Pattern WHITESPACE_PATTERN = Pattern.compile("[\\s\\u00A0]+");
 
+	/**
+	 * Turns game chat, overhead and dialog markup into plain text for speech.
+	 * Variables are filled in (as plain digits), colour macros and tags are removed,
+	 * line breaks become spaces, and escaped characters (&lt;lt&gt;, &lt;gt&gt;, &lt;at&gt;, &lt;nbh&gt;) are decoded.
+	 */
 	public static String stripChatTags(String text) {
-		return CHAT_TAG_PATTERN.matcher(text).replaceAll("")
-			.replace("<lt>", "<")
-			.replace("<gt>", ">");
+		if (text == null || text.isEmpty()) return text;
+		text = resolveVariableTags(text);
+		text = COLOUR_MACRO_PATTERN.matcher(text).replaceAll("");
+		text = text.replace("-<br>", "-").replace("<br>", " ")
+			.replace("-<n>", "-").replace("<n>", " ");
+		// Removes the remaining tags and decodes <lt> <gt> <at> <nbh> in one pass, so typed text stays literal
+		text = Text.unescapeJagex(text);
+		return WHITESPACE_PATTERN.matcher(text).replaceAll(" ").trim();
+	}
+
+	// Left to right, because names are reused: <int_0=225><int_0:spacer> x Dragon bolts<int_0=560250> (<int_0:spacer> coins)
+	static String resolveVariableTags(String text) {
+		if (text.indexOf('<') < 0) return text;
+		Map<String, String> values = new HashMap<>();
+		Matcher matcher = VARIABLE_TAG_PATTERN.matcher(text);
+		StringBuilder result = new StringBuilder();
+		while (matcher.find()) {
+			String replacement = "";
+			if (matcher.group(2) != null) values.put(matcher.group(1), matcher.group(2));
+			else replacement = values.getOrDefault(matcher.group(1), "");
+			matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+		}
+		matcher.appendTail(result);
+		return result.toString();
 	}
 
 }
