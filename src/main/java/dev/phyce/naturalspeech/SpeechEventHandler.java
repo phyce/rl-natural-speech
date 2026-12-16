@@ -277,6 +277,10 @@ public class SpeechEventHandler {
 	public static boolean isChatInnerVoice(ChatMessage message) {
 		switch (message.getType()) {
 			case PUBLICCHAT:
+			case FRIENDSCHAT:
+			case CLAN_CHAT:
+			case CLAN_GUEST_CHAT:
+			case CLAN_GIM_CHAT:
 				return Objects.equals(Text.standardize(message.getName()), getLocalPlayerUsername());
 			case PRIVATECHATOUT:
 			case MODPRIVATECHAT:
@@ -293,14 +297,14 @@ public class SpeechEventHandler {
 	public static boolean isChatOtherPlayerVoice(ChatMessage message) {
 		switch (message.getType()) {
 			case PUBLICCHAT:
-				return !Objects.equals(Text.standardize(message.getName()), getLocalPlayerUsername());
-			case MODCHAT:
-			case PRIVATECHAT:
-			case MODPRIVATECHAT:
 			case FRIENDSCHAT:
 			case CLAN_CHAT:
 			case CLAN_GUEST_CHAT:
 			case CLAN_GIM_CHAT:
+				return !Objects.equals(Text.standardize(message.getName()), getLocalPlayerUsername());
+			case MODCHAT:
+			case PRIVATECHAT:
+			case MODPRIVATECHAT:
 				//			case TRADEREQ:
 				return true;
 			default:
@@ -533,6 +537,8 @@ public class SpeechEventHandler {
 		if (message.getType() == ChatMessageType.CLAN_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GUEST_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GIM_CHAT) return false;
+		// friends are never muted by level
+		if (isFriend(message)) return false;
 		//noinspection RedundantIfStatement
 		if (getLevel(message.getName()) < config.muteLevelThreshold()) return true;
 
