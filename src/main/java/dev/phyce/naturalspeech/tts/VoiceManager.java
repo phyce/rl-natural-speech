@@ -15,6 +15,7 @@ import dev.phyce.naturalspeech.enums.Gender;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.NaturalSpeechPlugin;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
 import dev.phyce.naturalspeech.configs.VoiceConfig;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
@@ -259,8 +260,10 @@ public class VoiceManager {
 
 		VoiceID result = null;
 		List<VoiceID> configuredVoices = null;
+		boolean globalOverrides = !"false".equals(
+			configManager.getConfiguration(CONFIG_GROUP, ConfigKeys.GLOBAL_NPC_VOICE_OVERRIDES));
 
-		{
+		if (globalOverrides) {
 			List<VoiceID> globalResults = voiceConfig.findUsername(MagicUsernames.GLOBAL_NPC);
 			if (globalResults != null) {
 				result = getFirstActiveVoice(globalResults);
@@ -299,6 +302,17 @@ public class VoiceManager {
 			} else {
 				log.debug("No NPC ID voice found, falling back to NPC Name for NPC id:{} npcName:{}, using {}",
 					npcId, npcName, result);
+			}
+		}
+
+		if (result == null && !globalOverrides) {
+			List<VoiceID> globalResults = voiceConfig.findUsername(MagicUsernames.GLOBAL_NPC);
+			if (globalResults != null) {
+				result = getFirstActiveVoice(globalResults);
+				if (result != null) {
+					log.debug("No active per-NPC voice for NPC id:{} npcName:{}, using global NPC voice {}",
+						npcId, npcName, result);
+				}
 			}
 		}
 

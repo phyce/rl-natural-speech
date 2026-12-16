@@ -15,6 +15,7 @@ public interface NaturalSpeechConfig extends Config {
 	final class ConfigKeys {
 		public static final String PERSONAL_VOICE = "personalVoice";
 		public static final String GLOBAL_NPC_VOICE = "globalNpcVoice";
+		public static final String GLOBAL_NPC_VOICE_OVERRIDES = "globalNpcVoiceOverrides";
 		public static final String SYSTEM_VOICE = "systemVoice";
 		public static final String TWITCH_VOICE = "twitchVoice";
 		public static final String AUTO_START = "autoStart";
@@ -211,6 +212,17 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.GLOBAL_NPC_VOICE_OVERRIDES,
+		name="Global NPC voice overrides custom NPC voices",
+		description="On: the global default NPC voice is used for every NPC. Off: NPCs you gave their own voice keep it.",
+		section=generalSettingsSection
+	)
+	default boolean globalNpcVoiceOverrides() {
+		return true;
 	}
 
 	//	@ConfigItem(
