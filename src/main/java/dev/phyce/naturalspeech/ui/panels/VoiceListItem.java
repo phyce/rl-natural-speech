@@ -2,6 +2,7 @@ package dev.phyce.naturalspeech.ui.panels;
 
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.Gender;
+import dev.phyce.naturalspeech.tts.ExcludedVoices;
 import dev.phyce.naturalspeech.tts.MagicUsernames;
 import dev.phyce.naturalspeech.tts.ModelRepository;
 import dev.phyce.naturalspeech.exceptions.ModelLocalUnavailableException;
@@ -23,6 +24,7 @@ import javax.annotation.CheckForNull;
 import javax.swing.GroupLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -44,6 +46,10 @@ public class VoiceListItem extends JPanel {
 	private final String voiceName;
 	@Getter
 	private final Gender gender;
+	private final VoiceID voiceID;
+	private final ExcludedVoices excludedVoices;
+	private final JLabel nameLabel;
+	private final JCheckBox randomBox;
 
 	private static final int COPIED_DISPLAY_MS = 1500;
 	private static final ImageIcon PLAY_BUTTON;
@@ -88,6 +94,8 @@ public class VoiceListItem extends JPanel {
 		this.textToSpeech = textToSpeech;
 		this.voiceName = voiceName;
 		this.gender = gender;
+		this.voiceID = voiceID;
+		this.excludedVoices = voiceExplorerPanel.getExcludedVoices();
 
 		this.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		this.setOpaque(true);
@@ -102,7 +110,7 @@ public class VoiceListItem extends JPanel {
 		speakerPanel.setLayout(speakerLayout);
 
 
-		JLabel nameLabel = new JLabel(voiceName);
+		nameLabel = new JLabel(voiceName);
 		nameLabel.setForeground(Color.white);
 
 		String genderString;
@@ -195,10 +203,28 @@ public class VoiceListItem extends JPanel {
 			textPanel.add(detailLabel, BorderLayout.SOUTH);
 		}
 
+		// ticked: the voice can be assigned at random, unticking adds it to "Excluded random voices"
+		randomBox = new JCheckBox();
+		randomBox.setOpaque(false);
+		randomBox.addActionListener(event -> {
+			if (randomBox.isSelected()) {
+				excludedVoices.allow(voiceID);
+			}
+			else {
+				excludedVoices.exclude(voiceID);
+			}
+		});
+		refreshExcluded();
+
+		JPanel buttonPanel = new JPanel(new BorderLayout());
+		buttonPanel.setOpaque(false);
+		buttonPanel.add(randomBox, BorderLayout.WEST);
+		buttonPanel.add(playButton, BorderLayout.EAST);
+
 		BorderLayout rootLayout = new BorderLayout();
 		this.setLayout(rootLayout);
 		this.add(textPanel, BorderLayout.CENTER);
-		this.add(playButton, BorderLayout.EAST);
+		this.add(buttonPanel, BorderLayout.EAST);
 
 		revalidate();
 
@@ -231,6 +257,30 @@ public class VoiceListItem extends JPanel {
 			}
 		};
 		textToSpeech.addTextToSpeechListener(listener);
+	}
+
+	public boolean isExcludedFromRandom() {
+		return excludedVoices.isExcluded(voiceID);
+	}
+
+	public void refreshExcluded() {
+		boolean packExcluded = excludedVoices.isModelExcluded(voiceID.getModelName());
+		boolean excluded = packExcluded || excludedVoices.isListed(voiceID);
+
+		randomBox.setSelected(!excluded);
+		// a voice excluded with its whole voice pack can only be allowed again in the setting
+		randomBox.setEnabled(!packExcluded);
+		if (packExcluded) {
+			randomBox.setToolTipText("Its whole voice pack is in Excluded random voices (" +
+				voiceID.getModelName() + ":*), change it in the plugin settings");
+		}
+		else if (excluded) {
+			randomBox.setToolTipText("Excluded from random voices, tick to allow it again");
+		}
+		else {
+			randomBox.setToolTipText("Can be assigned at random, untick to exclude it");
+		}
+		nameLabel.setForeground(excluded ? ColorScheme.MEDIUM_GRAY_COLOR : Color.white);
 	}
 
 	public void dispose() {

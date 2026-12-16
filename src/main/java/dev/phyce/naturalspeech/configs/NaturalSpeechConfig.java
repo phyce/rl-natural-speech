@@ -232,7 +232,8 @@ public interface NaturalSpeechConfig extends Config {
 		keyName=ConfigKeys.EXCLUDED_VOICES,
 		name="Excluded random voices",
 		description="Voice IDs that are never assigned at random, separated by commas or new lines, " +
-			"example: libritts:12, libritts:45. Voices you set yourself still work.",
+			"example: libritts:12, libritts:45. Add :* after a voice pack name to exclude the whole pack, " +
+			"example: vctk:*. Voices you set yourself still work.",
 		section=generalSettingsSection
 	)
 	default String excludedVoices() {

@@ -3,10 +3,13 @@ package dev.phyce.naturalspeech.ui.panels;
 import com.google.common.collect.ImmutableList;
 import com.google.inject.Inject;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.Gender;
 import dev.phyce.naturalspeech.tts.ModelRepository;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
+import dev.phyce.naturalspeech.tts.ExcludedVoices;
+import dev.phyce.naturalspeech.tts.VoiceManager;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoiceRepository;
 import dev.phyce.naturalspeech.ui.components.CollapsibleSection;
@@ -39,6 +42,9 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import lombok.Getter;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.util.ImageUtil;
@@ -46,7 +52,7 @@ import org.apache.commons.lang3.StringUtils;
 
 public class VoiceExplorerPanel extends PluginPanel {
 
-	private static final ImmutableList<String> SEARCH_HINTS = ImmutableList.of("Male", "Female");
+	private static final ImmutableList<String> SEARCH_HINTS = ImmutableList.of("Male", "Female", "Excluded");
 	private static final String SINGLE_SECTION_KEY = "voiceExplorerSingleSection";
 
 	final ImageIcon speechTextIcon = new ImageIcon(ImageUtil.loadImageResource(getClass(), "speechText.png"));
@@ -70,15 +76,20 @@ public class VoiceExplorerPanel extends PluginPanel {
 	private final ModelRepository.ModelRepositoryListener modelRepositoryListener;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
 	private final Runnable elevenLabsListener;
+	private final VoiceManager voiceManager;
+	private final EventBus eventBus;
 
 	@Inject
 	public VoiceExplorerPanel(ModelRepository modelRepository, TextToSpeech textToSpeech,
-							  ElevenLabsVoiceRepository elevenLabsVoiceRepository, ConfigManager configManager) {
+							  ElevenLabsVoiceRepository elevenLabsVoiceRepository, ConfigManager configManager,
+							  VoiceManager voiceManager, EventBus eventBus) {
 		super(false);
 		this.modelRepository = modelRepository;
 		this.textToSpeech = textToSpeech;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
 		this.configManager = configManager;
+		this.voiceManager = voiceManager;
+		this.eventBus = eventBus;
 
 		this.setLayout(new BorderLayout());
 		this.setBackground(ColorScheme.DARKER_GRAY_COLOR);
@@ -171,6 +182,24 @@ public class VoiceExplorerPanel extends PluginPanel {
 		this.elevenLabsVoiceRepository.addListener(elevenLabsListener);
 
 		buildSpeakerList();
+
+		// keeps the "use for random voices" boxes in step with the setting, the right-click menu and the boxes
+		eventBus.register(this);
+	}
+
+	public ExcludedVoices getExcludedVoices() {
+		return voiceManager.getExcludedVoices();
+	}
+
+	@Subscribe
+	private void onConfigChanged(ConfigChanged event) {
+		if (!CONFIG_GROUP.equals(event.getGroup())) return;
+		if (!ConfigKeys.EXCLUDED_VOICES.equals(event.getKey())) return;
+
+		SwingUtilities.invokeLater(() -> {
+			voiceListItems.forEach(VoiceListItem::refreshExcluded);
+			searchFilter(searchBar.getText());
+		});
 	}
 
 	void buildSpeakerList() {
@@ -299,6 +328,7 @@ public class VoiceExplorerPanel extends PluginPanel {
 			.map(String::toLowerCase).collect(Collectors.toSet());
 
 		Gender genderSearch = null;
+		boolean excludedOnly = false;
 		Iterator<String> iterator = searchTerms.iterator();
 		while (iterator.hasNext()) {
 			String searchTerm = iterator.next();
@@ -311,12 +341,17 @@ public class VoiceExplorerPanel extends PluginPanel {
 				genderSearch = Gender.FEMALE;
 				iterator.remove();
 			}
+			else if (searchTerm.equals("excluded")) {
+				excludedOnly = true;
+				iterator.remove();
+			}
 		}
 
 		searchInput = StringUtils.join(searchTerms, " ");
 
 		for (VoiceListItem speakerItem : voiceListItems) {
 			boolean visible = genderSearch == null || genderSearch.equals(speakerItem.getGender());
+			if (excludedOnly && !speakerItem.isExcludedFromRandom()) visible = false;
 
 			// name search
 			if (!searchInput.isEmpty()) {
@@ -340,6 +375,7 @@ public class VoiceExplorerPanel extends PluginPanel {
 	}
 
 	public void shutdown() {
+		eventBus.unregister(this);
 		modelRepository.removeRepositoryChangedListener(modelRepositoryListener);
 		elevenLabsVoiceRepository.removeListener(elevenLabsListener);
 		voiceListItems.forEach(VoiceListItem::dispose);

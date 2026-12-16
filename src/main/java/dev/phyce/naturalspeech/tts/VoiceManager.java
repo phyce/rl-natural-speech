@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import javax.annotation.CheckForNull;
+import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
@@ -58,6 +59,7 @@ public class VoiceManager {
 	private final ConfigManager configManager;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
 	private final GenderedVoiceMap genderedVoiceMap;
+	@Getter
 	private final ExcludedVoices excludedVoices;
 	private final List<Runnable> characterListeners = new CopyOnWriteArrayList<>();
 	private final Map<String, VoiceID> heardPlayers = new LinkedHashMap<>();
