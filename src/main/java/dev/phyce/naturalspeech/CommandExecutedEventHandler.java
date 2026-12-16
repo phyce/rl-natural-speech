@@ -1,8 +1,10 @@
 package dev.phyce.naturalspeech;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
 import com.google.inject.Inject;
+import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
+import dev.phyce.naturalspeech.enums.LoggerLevel;
+import dev.phyce.naturalspeech.helpers.PluginLoggerLevel;
 import dev.phyce.naturalspeech.tts.MagicUsernames;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import dev.phyce.naturalspeech.tts.VoiceManager;
@@ -12,19 +14,21 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.events.CommandExecuted;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
-import org.slf4j.LoggerFactory;
 
 @Slf4j
 public class CommandExecutedEventHandler {
 
 	private final Client client;
 	private final VoiceManager voiceManager;
+	private final ConfigManager configManager;
 
 	@Inject
-	public CommandExecutedEventHandler(Client client, VoiceManager voiceManager) {
+	public CommandExecutedEventHandler(Client client, VoiceManager voiceManager, ConfigManager configManager) {
 		this.client = client;
 		this.voiceManager = voiceManager;
+		this.configManager = configManager;
 	}
 
 	@Subscribe
@@ -34,17 +38,23 @@ public class CommandExecutedEventHandler {
 		//noinspection SwitchStatementWithTooFewBranches
 		switch (commandExecuted.getCommand()) {
 			case "nslogger": {
-				final Logger logger = (Logger) LoggerFactory.getLogger(NaturalSpeechPlugin.class.getPackageName());
 				String message;
-				Level currentLoggerLevel = logger.getLevel();
 
 				if (args.length < 1) {
-					message = "Logger level is currently set to " + currentLoggerLevel;
+					message = "Logger level is currently set to " + PluginLoggerLevel.current();
 				}
 				else {
-					Level newLoggerLevel = Level.toLevel(args[0], currentLoggerLevel);
-					logger.setLevel(newLoggerLevel);
-					message = "Logger level has been set to " + newLoggerLevel;
+					LoggerLevel newLoggerLevel = LoggerLevel.parse(args[0]);
+					if (newLoggerLevel == null) {
+						message = "Unknown logger level " + args[0] + ". Valid levels: " + LoggerLevel.names();
+					}
+					else {
+						// Apply directly, then save it so the "Logging level" setting matches and persists.
+						// The resulting ConfigChanged finds the level already applied and does nothing.
+						PluginLoggerLevel.apply(newLoggerLevel);
+						configManager.setConfiguration(CONFIG_GROUP, ConfigKeys.LOGGER_LEVEL, newLoggerLevel);
+						message = "Logger level has been set to " + newLoggerLevel;
+					}
 				}
 
 				client.addChatMessage(ChatMessageType.CONSOLE, "", message, null);
