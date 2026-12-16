@@ -1,9 +1,15 @@
 package dev.phyce.naturalspeech.macos;
 
 import dev.phyce.naturalspeech.utils.OSValidator;
-import java.io.FileNotFoundException;
+import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -21,11 +27,17 @@ import lombok.extern.slf4j.Slf4j;
  * For Natural Speech, users download the Piper executable through GitHub with the browser, so the executables are
  * flagged with com.apple.quarantine.
  *
- * Using xattr, Natural Speech removes the flags from piper and it's libraries in order to execute.
+ * Using xattr, Natural Speech removes the flags from the piper folder (piper and its libraries) in order to execute.
  * https://opensource.apple.com/source/xnu/xnu-1504.15.3/bsd/sys/xattr.h.auto.html
  */
 @Slf4j
 public class MacUnquarantine {
+
+	private static final String QUARANTINE_ATTRIBUTE = "com.apple.quarantine";
+	// xattr ships with macOS at this path; use it so a different xattr earlier on PATH (pip, Homebrew) isn't picked up
+	private static final String SYSTEM_XATTR = "/usr/bin/xattr";
+	private static final long XATTR_TIMEOUT_SECONDS = 10;
+	private static final int MAX_LOGGED_OUTPUT_LINES = 20;
 
 	/**
 	 *
@@ -45,47 +57,106 @@ public class MacUnquarantine {
 			return false;
 		}
 
-		// Piper executable and dynamic libraries
-		String[] exeFilenames = new String[] {
-			"piper",
-			"libespeak-ng.1.52.0.1.dylib",
-			"libpiper_phonemize.1.2.0.dylib",
-			"libonnxruntime.1.14.1.dylib"
-		};
-
-		boolean success = true;
-
-		// get the folder in order to resolve each file (not using resolveSibling for code clarity)
-		Path piperFolder = piperExePath.getParent();
-
-		// go through each file and remove the quarantine
-		for (String filename : exeFilenames) {
-
-			Path path = piperFolder.resolve(filename);
-
-			// check if the file exists
-			if (path.toFile().exists()) {
-
-				// run xattr
-				ProcessBuilder xattr = new ProcessBuilder()
-					.command("xattr", "-d", "com.apple.quarantine", path.toString());
-
-				try {
-					xattr.start();
-					log.trace("Successfully un-quarantined {}", path);
-				} catch (IOException e) {
-					log.error("Un-quarantining, but xattr crashed with {}",
-						xattr.command().stream().reduce("", (a, b) -> a + " " + b));
-					success = false;
-				}
-			}
-			else {
-				log.error("Un-quarantining, but {} piper executable is missing.", filename);
-				success = false;
-			}
-
+		// Un-quarantine the whole piper folder, so the executable and whatever library versions this Piper build
+		// ships with are covered, without listing file names.
+		Path piperFolder = piperExePath.toAbsolutePath().getParent();
+		if (piperFolder == null) {
+			log.error("Un-quarantining, but piper has no parent folder: {}", piperExePath);
+			return false;
 		}
 
-		return success;
+		String xattrProgram = new File(SYSTEM_XATTR).canExecute() ? SYSTEM_XATTR : "xattr";
+
+		// -r: act on the folder and everything inside it
+		// -d: delete only the quarantine attribute (-c would clear every attribute, which we don't want)
+		// With -r, xattr skips files that don't have the attribute, so an already un-quarantined folder exits with 0.
+		ProcessBuilder xattr = new ProcessBuilder()
+			.command(xattrProgram, "-r", "-d", QUARANTINE_ATTRIBUTE, piperFolder.toString())
+			.redirectErrorStream(true);
+		String command = String.join(" ", xattr.command());
+
+		Process process;
+		try {
+			process = xattr.start();
+		} catch (IOException e) {
+			log.error("Un-quarantining, but could not run {}", command, e);
+			return false;
+		}
+
+		// Read the output on its own thread, so a long list of errors can't fill the pipe and stall xattr.
+		XattrOutput output = new XattrOutput();
+		Thread outputReader = new Thread(() -> output.read(process), "NaturalSpeech MacUnquarantine xattr");
+		outputReader.setDaemon(true);
+		outputReader.start();
+
+		try {
+			if (!process.waitFor(XATTR_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+				process.destroyForcibly();
+				log.error("Un-quarantining, but {} did not finish within {} seconds.", command, XATTR_TIMEOUT_SECONDS);
+				return false;
+			}
+			outputReader.join(TimeUnit.SECONDS.toMillis(1));
+		} catch (InterruptedException e) {
+			process.destroyForcibly();
+			Thread.currentThread().interrupt();
+			log.error("Un-quarantining, but was interrupted while waiting for {}", command);
+			return false;
+		}
+
+		int exitCode = process.exitValue();
+		if (exitCode == 0) {
+			log.debug("Un-quarantined {}", piperFolder);
+			return true;
+		}
+
+		// Some xattr versions report files without the attribute as "No such xattr" and exit with 1.
+		// Nothing was quarantined there, so that is not a failure.
+		if (output.onlyMissingAttribute()) {
+			log.debug("Un-quarantined {} (some files had no quarantine attribute)", piperFolder);
+			return true;
+		}
+
+		log.error("Un-quarantining, but {} exited with code {}:\n{}", command, exitCode, output);
+		return false;
+	}
+
+	private static class XattrOutput {
+		private final List<String> firstLines = new ArrayList<>();
+		private int lineCount = 0;
+		private int missingAttributeLines = 0;
+
+		void read(Process process) {
+			try (BufferedReader reader = new BufferedReader(
+				new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+				String line;
+				// keep reading until the end to drain the pipe, only the first lines are kept for the log
+				while ((line = reader.readLine()) != null) {
+					add(line);
+				}
+			} catch (IOException e) {
+				log.trace("Un-quarantining, stopped reading xattr output", e);
+			}
+		}
+
+		private synchronized void add(String line) {
+			if (line.isBlank()) return;
+			lineCount++;
+			if (line.contains("No such xattr")) missingAttributeLines++;
+			if (firstLines.size() < MAX_LOGGED_OUTPUT_LINES) firstLines.add(line);
+		}
+
+		synchronized boolean onlyMissingAttribute() {
+			return lineCount > 0 && missingAttributeLines == lineCount;
+		}
+
+		@Override
+		public synchronized String toString() {
+			if (lineCount == 0) return "(no output)";
+			String text = String.join("\n", firstLines);
+			if (lineCount > firstLines.size()) {
+				text += String.format("\n... (%d more lines)", lineCount - firstLines.size());
+			}
+			return text;
+		}
 	}
 }
