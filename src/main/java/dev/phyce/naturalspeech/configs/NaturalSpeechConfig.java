@@ -1,6 +1,7 @@
 package dev.phyce.naturalspeech.configs;
 
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.enums.WhileInDialog;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
@@ -34,6 +35,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String NPC_OVERHEAD = "npcOverhead";
 		public static final String DIALOG = "dialog";
 		public static final String PLAYER_DIALOG = "playerDialog";
+		public static final String WHILE_IN_DIALOG = "whileInDialog";
+		public static final String SUPPRESS_OVERHEAD_DURING_DIALOG = "suppressOverheadDuringDialog";
 		public static final String REQUESTS = "requests";
 		public static final String SYSTEM_MESSAGES = "systemMessages";
 		public static final String LOGIN_LOGOUT = "loginLogout";
@@ -211,6 +214,28 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.WHILE_IN_DIALOG,
+		name="While in dialog",
+		description="What happens to other speech (chat, overhead text, game messages) while an NPC or player dialog is open or still being read out. Quieter lowers it by 12 dB.",
+		section=generalSettingsSection
+	)
+	default WhileInDialog whileInDialog() {
+		return WhileInDialog.NORMAL;
+	}
+
+	@ConfigItem(
+		position=15,
+		keyName=ConfigKeys.SUPPRESS_OVERHEAD_DURING_DIALOG,
+		name="Skip overhead of NPC in dialog",
+		description="Don't read out overhead text from the NPC you are talking to while its dialog is open.",
+		section=generalSettingsSection
+	)
+	default boolean suppressOverheadDuringDialog() {
+		return true;
 	}
 
 	//	@ConfigItem(
