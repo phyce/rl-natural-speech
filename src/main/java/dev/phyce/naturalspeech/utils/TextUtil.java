@@ -26,7 +26,8 @@ public final class TextUtil {
 					continue;
 				}
 
-				if (token.matches(".*[,-;/]$") && currentFragment.length() > softLimit) {
+				// the hyphen is escaped: an unescaped ",-;" is a range that also matches digits, "." and ":"
+				if (token.matches(".*[,\\-;/]$") && currentFragment.length() > softLimit) {
 					fragments.add(currentFragment.toString().trim());
 					currentFragment.setLength(0);
 					continue;
