@@ -351,7 +351,8 @@ public class VoiceExplorerPanel extends PluginPanel {
 	}
 
 	// Voice packs are switched on and off in the settings tab, so catch up when this tab is opened.
-	// Rebuilding here rather than on every toggle keeps the voice list (and its listeners) still while Piper starts or stops.
+	// Not rebuilt on every toggle: that would churn the voice rows' TextToSpeech listeners on the EDT
+	// while the toggle's Piper start/exit events walk the same list on the client thread.
 	@Override
 	public void onActivate() {
 		super.onActivate();

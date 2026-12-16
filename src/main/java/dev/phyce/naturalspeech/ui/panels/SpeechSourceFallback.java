@@ -52,7 +52,7 @@ class SpeechSourceFallback {
 		}
 
 		if (!selected.equals(saved)) {
-			log.debug("Speech source {} for {} is switched off, moving to {}", saved, speechType, selected);
+			log.debug("Speech source {} for {} is no longer offered, moving to {}", saved, speechType, selected);
 			voiceManager.setSource(speechType, selected);
 		}
 		return selected;
@@ -65,7 +65,8 @@ class SpeechSourceFallback {
 		}
 
 		ElevenLabsModel model = ElevenLabsModel.fromId(modelName);
-		return elevenLabsVoiceRepository.hasApiKey() && model != null && !elevenLabsVoiceRepository.isModelEnabled(model);
+		return elevenLabsVoiceRepository.hasApiKey() && model != null &&
+			!elevenLabsVoiceRepository.isModelEnabled(model);
 	}
 
 	// Stays on the saved engine, so a message type never moves onto ElevenLabs (and its credits) by itself.
