@@ -110,10 +110,23 @@ public class MuteMessageMenu {
 			if (x < child.getRelativeX() || x >= child.getRelativeX() + child.getWidth()) continue;
 			if (y < child.getRelativeY() || y >= child.getRelativeY() + child.getHeight()) continue;
 
-			Widget messageWidget = scrollArea.getChild(index - index % CHILDREN_PER_LINE + MESSAGE_CHILD);
-			return messageWidget == null ? null : findLine(messageWidget.getText());
+			int firstChild = index - index % CHILDREN_PER_LINE;
+			return findLine(lineText(scrollArea.getChild(firstChild + MESSAGE_CHILD), scrollArea.getChild(firstChild)));
 		}
 		return null;
+	}
+
+	// A line with a sender has the message in its second child. A line without one may be built as a single text
+	// child, so fall back to the first child only when the second is empty, never to a sender next to a message.
+	@CheckForNull
+	private static String lineText(@CheckForNull Widget messageWidget, @CheckForNull Widget firstWidget) {
+		if (hasText(messageWidget)) return messageWidget.getText();
+		if (hasText(firstWidget)) return firstWidget.getText();
+		return null;
+	}
+
+	private static boolean hasText(@CheckForNull Widget widget) {
+		return widget != null && !widget.isHidden() && widget.getText() != null && !widget.getText().isBlank();
 	}
 
 	/**
