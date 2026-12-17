@@ -53,9 +53,11 @@ public class ElevenLabsEngine {
 	private final ElevenLabsCache cache;
 	private final PlaybackGate playbackGate;
 	private final IntSupplier dialogGenSupplier;
+	private final ElevenLabsCreditsNotice creditsNotice;
 
 	public ElevenLabsEngine(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config, ElevenLabsCache cache,
-							PlaybackGate playbackGate, IntSupplier dialogGenSupplier) {
+							PlaybackGate playbackGate, IntSupplier dialogGenSupplier,
+							ElevenLabsCreditsNotice creditsNotice) {
 		this.httpClient = httpClient.newBuilder()
 			.readTimeout(30, TimeUnit.SECONDS)
 			.build();
@@ -64,6 +66,7 @@ public class ElevenLabsEngine {
 		this.cache = cache;
 		this.playbackGate = playbackGate;
 		this.dialogGenSupplier = dialogGenSupplier;
+		this.creditsNotice = creditsNotice;
 
 		synthesisExecutor = Executors.newSingleThreadExecutor(
 			new ThreadFactoryBuilder().setNameFormat("ElevenLabs synthesis").setDaemon(true).build());
@@ -168,6 +171,8 @@ public class ElevenLabsEngine {
 
 		PluginErrorLog.error(ErrorSource.ELEVENLABS,
 			"Speech request failed: HTTP " + code + (reason == null ? "" : ": " + reason), details);
+
+		if (ElevenLabsErrors.isOutOfCredits(gson, code, body)) creditsNotice.show();
 	}
 
 	// Never include the API key, request headers or the spoken text here.

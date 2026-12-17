@@ -19,8 +19,44 @@ import javax.annotation.CheckForNull;
 final class ElevenLabsErrors {
 	private static final int MAX_REASON_LENGTH = 200;
 	static final int MAX_BODY_LENGTH = 1000;
+	private static final int HTTP_PAYMENT_REQUIRED = 402;
 
 	private ElevenLabsErrors() {}
+
+	/**
+	 * Whether ElevenLabs refused the request because the account is out of credits. Seen as
+	 * {@code {"detail": {"status": "quota_exceeded", ...}}} (sent with HTTP 401), and in the current error format as
+	 * HTTP 402 with {@code {"detail": {"type": "payment_required", "code": "insufficient_credits", ...}}}.
+	 * Other 401s (a bad API key) and 429s (rate limits, busy servers) are not credit problems.
+	 */
+	static boolean isOutOfCredits(Gson gson, int httpCode, @CheckForNull String body) {
+		if (httpCode == HTTP_PAYMENT_REQUIRED) return true;
+		if (body == null || body.isBlank()) return false;
+
+		JsonElement root;
+		try {
+			root = gson.fromJson(body, JsonElement.class);
+		} catch (RuntimeException e) {
+			return false;
+		}
+		if (root == null || !root.isJsonObject()) return false;
+
+		JsonObject object = root.getAsJsonObject();
+		return isOutOfCreditsDetail(object.get("detail")) || isOutOfCreditsDetail(object.get("error"));
+	}
+
+	private static boolean isOutOfCreditsDetail(@CheckForNull JsonElement detail) {
+		if (detail == null || !detail.isJsonObject()) return false;
+		JsonObject object = detail.getAsJsonObject();
+
+		return isOutOfCreditsCode(string(object, "status"))
+			|| isOutOfCreditsCode(string(object, "code"))
+			|| "payment_required".equalsIgnoreCase(string(object, "type"));
+	}
+
+	private static boolean isOutOfCreditsCode(@CheckForNull String code) {
+		return "quota_exceeded".equalsIgnoreCase(code) || "insufficient_credits".equalsIgnoreCase(code);
+	}
 
 	/**
 	 * @return the error reason, or null if the body is empty.
