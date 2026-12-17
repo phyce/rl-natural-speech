@@ -39,4 +39,51 @@ public class TextUtilSplitTest {
 			Arrays.asList("Hello there.", "How are you?", "Great!"),
 			TextUtil.splitSentence("Hello there. How are you? Great!"));
 	}
+
+	@Test
+	public void onlyFirstFragmentBreaksAtCommas() {
+		assertEquals(
+			Arrays.asList(
+				"I went to Lumbridge and Draynor and Falador,",
+				"then to Varrock and Edgeville, and after that, Barbarian Village too"),
+			TextUtil.splitSentence(
+				"I went to Lumbridge and Draynor and Falador, then to Varrock and Edgeville, and after that, "
+					+ "Barbarian Village too"));
+	}
+
+	@Test
+	public void laterFragmentsStillBreakAtSentenceEnds() {
+		assertEquals(
+			Arrays.asList(
+				"I went to Lumbridge and Draynor and Falador,",
+				"then to Varrock.",
+				"After that, to Edgeville, then Barbarian Village, then home"),
+			TextUtil.splitSentence(
+				"I went to Lumbridge and Draynor and Falador, then to Varrock. "
+					+ "After that, to Edgeville, then Barbarian Village, then home"));
+	}
+
+	@Test
+	public void hardLimitBreaksAfterLastCommaPastSoftLimit() {
+		assertEquals(
+			Arrays.asList(
+				"I went to Lumbridge and Draynor and Falador,",
+				"then to Varrock and Edgeville and Barbarian Village, then Ice Mountain,",
+				"then home to rest"),
+			TextUtil.splitSentence(
+				"I went to Lumbridge and Draynor and Falador, then to Varrock and Edgeville and Barbarian Village, "
+					+ "then Ice Mountain, then home to rest"));
+	}
+
+	@Test
+	public void hardLimitNeverBreaksInsideOrJoinsWords() {
+		assertEquals(
+			Arrays.asList(
+				"I went to Lumbridge and Draynor and Falador,",
+				"then sold my whip for 2.5m coins at the Grand Exchange and bought a dragon",
+				"pickaxe with it"),
+			TextUtil.splitSentence(
+				"I went to Lumbridge and Draynor and Falador, then sold my whip for 2.5m coins "
+					+ "at the Grand Exchange and bought a dragon pickaxe with it"));
+	}
 }
