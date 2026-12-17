@@ -159,7 +159,17 @@ public class TextToSpeech {
 
 	public void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speakAtVolume(voiceID, text, distance, volumeBoostPercent, 100, audioQueueName);
+	}
+
+	/**
+	 * @param volumePercent scales the message's volume (master volume plus boost), see {@link SpeechVolume}.
+	 *                      100 leaves it unchanged, 0 or less skips the message.
+	 */
+	public void speakAtVolume(VoiceID voiceID, String text, int distance, int volumeBoostPercent, int volumePercent,
+		String audioQueueName) throws ModelLocalUnavailableException, PiperNotActiveException {
 		assert distance >= 0;
+		if (volumePercent <= 0) return;
 		try {
 			boolean isElevenLabs = voiceID.getEngine() == SpeechEngine.ELEVENLABS;
 			if (!isElevenLabs && !modelRepository.hasModelLocal(voiceID.modelName)) {
@@ -177,7 +187,7 @@ public class TextToSpeech {
 			}
 
 			int generation = MagicUsernames.DIALOG.equals(audioQueueName) ? dialogGen.get() : -1;
-			float volume = getVolumeWithDistance(distance, volumeBoostPercent);
+			float volume = getVolumeWithDistance(distance, volumeBoostPercent, volumePercent);
 
 			if (isElevenLabs) {
 				ElevenLabsEngine engine = elevenLabsEngine;
@@ -227,6 +237,10 @@ public class TextToSpeech {
 	}
 
 	public float getVolumeWithDistance(int distance, int volumeBoostPercent) {
+		return getVolumeWithDistance(distance, volumeBoostPercent, 100);
+	}
+
+	public float getVolumeWithDistance(int distance, int volumeBoostPercent, int volumePercent) {
 		float volumeWithDistance;
 		if (distance <= 1) {
 			volumeWithDistance = 0;
@@ -238,7 +252,8 @@ public class TextToSpeech {
 		if (masterVolumePercentage == 0) return -80;
 
 		int effectivePercent = masterVolumePercentage + Math.max(0, volumeBoostPercent);
-		float scaleFactor = effectivePercent / 100.0f;
+		float scaleFactor = effectivePercent * volumePercent / 10000.0f;
+		if (scaleFactor <= 0) return -80;
 
 		float minVolume = -35;
 		float maxVolume = (float) Math.max(0.0, 20.0 * Math.log10(scaleFactor));

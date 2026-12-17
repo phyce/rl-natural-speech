@@ -3,6 +3,7 @@ package dev.phyce.naturalspeech;
 import com.google.inject.Inject;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.enums.BossRegions;
+import dev.phyce.naturalspeech.enums.CrowdMode;
 import static dev.phyce.naturalspeech.enums.Locations.inGrandExchange;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.ModelLocalUnavailableException;
@@ -12,6 +13,7 @@ import static dev.phyce.naturalspeech.helpers.PluginHelper.*;
 import dev.phyce.naturalspeech.spamdetection.MessageDuplicateSuppressor;
 import dev.phyce.naturalspeech.tts.MagicUsernames;
 import dev.phyce.naturalspeech.tts.MuteManager;
+import dev.phyce.naturalspeech.tts.SpeechVolume;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import dev.phyce.naturalspeech.tts.VoiceManager;
@@ -106,7 +108,8 @@ public class SpeechEventHandler {
 			}
 			else if (isChatOtherPlayerVoice(message)) {
 				distance = config.distanceFadeEnabled()? getDistance(username) : 0;
-				if (config.friendsVolumeBoost() > 0 && PluginHelper.isFriend(username)) {
+				if (config.friendsVolumeBoost() > 0 && PluginHelper.isFriend(username)
+					&& (!config.friendsVolumeBoostOnlyInCrowds() || isTooCrowded())) {
 					volumeBoost = config.friendsVolumeBoost();
 				}
 				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
@@ -137,7 +140,7 @@ public class SpeechEventHandler {
 		}
 
 		text = TextUtil.removeNumericCommas(text);
-		textToSpeech.speak(voiceId, text, distance, volumeBoost, username);
+		textToSpeech.speakAtVolume(voiceId, text, distance, volumeBoost, chatVolumePercent(message), username);
 	}
 
 	@Subscribe(priority=-100)
@@ -167,7 +170,8 @@ public class SpeechEventHandler {
 					log.debug("Voice Selection ran out of options for player dialog. No suitable active voice found.");
 					return;
 				}
-				textToSpeech.speak(voiceID, text, 0, MagicUsernames.DIALOG);
+				textToSpeech.speakAtVolume(voiceID, text, 0, 0,
+					SpeechVolume.categoryPercent(config, SpeechType.PLAYER_DIALOG), MagicUsernames.DIALOG);
 			});
 		} else if (event.getGroupId() == InterfaceID.DIALOG_NPC) {
 			if (!config.npcDialogEnabled()) return;
@@ -216,7 +220,8 @@ public class SpeechEventHandler {
 				}
 
 				voiceManager.rememberHeardNpc(npcCompId, npcName, voiceID);
-				textToSpeech.speak(voiceID, text, 0, MagicUsernames.DIALOG);
+				textToSpeech.speakAtVolume(voiceID, text, 0, 0,
+					SpeechVolume.categoryPercent(config, SpeechType.NPC_DIALOG), MagicUsernames.DIALOG);
 			});
 		}
 	}
@@ -256,7 +261,8 @@ public class SpeechEventHandler {
 			try {
 				voiceID = voiceManager.getVoiceIDFromNPCId(npc.getId(), npc.getName(), source);
 				voiceManager.rememberHeardNpc(npc.getId(), npc.getName(), voiceID);
-				textToSpeech.speak(voiceID, text, distance, npc.getName());
+				textToSpeech.speakAtVolume(voiceID, text, distance, 0,
+					SpeechVolume.categoryPercent(config, SpeechType.NPC_OVERHEAD), npc.getName());
 			} catch (VoiceSelectionOutOfOption e) {
 				log.debug(
 					"Voice Selection ran out of options for NPC. No suitable active voice found NPC ID:{} NPC name:{}",
@@ -399,7 +405,7 @@ public class SpeechEventHandler {
 			return true;
 		}
 
-		if (isTooCrowded()) return true;
+		if (config.crowdMode() == CrowdMode.MUTE && !isCrowdExempt(message) && isTooCrowded()) return true;
 
 		if (message.getType() == ChatMessageType.PUBLICCHAT && isAreaDisabled()) {
 			log.trace("Muting message. Area is disabled. Message:{}", message.getMessage());
@@ -442,6 +448,7 @@ public class SpeechEventHandler {
 	}
 
 	private boolean isTooCrowded() {
+		if (config.muteCrowds() <= 0) return false;
 		Player localPlayer = client.getLocalPlayer();
 		if (localPlayer == null) return false;
 
@@ -455,6 +462,19 @@ public class SpeechEventHandler {
 		if (PluginHelper.getConfig().muteCrowds() > 0 && PluginHelper.getConfig().muteCrowds() < count) return true;
 		log.debug("Number of players around: " + count);
 		return false;
+	}
+
+	private boolean isCrowdExempt(ChatMessage message) {
+		return config.crowdFriendsExempt() && isChatOtherPlayerVoice(message) && isFriend(message);
+	}
+
+	// System, Player or NPC volume for this chat message, lowered in crowds when "When crowded" is Lower volume
+	private int chatVolumePercent(ChatMessage message) {
+		int volumePercent = SpeechVolume.categoryPercent(config, speechTypeFor(message));
+		if (config.crowdMode() == CrowdMode.LOWER_VOLUME && !isCrowdExempt(message) && isTooCrowded()) {
+			volumePercent = SpeechVolume.lowerForCrowd(config, volumePercent);
+		}
+		return volumePercent;
 	}
 
 	private boolean isAreaDisabled() {
