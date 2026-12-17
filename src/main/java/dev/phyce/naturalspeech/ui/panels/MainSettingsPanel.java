@@ -96,7 +96,7 @@ public class MainSettingsPanel extends PluginPanel {
 	private CollapsibleSection elevenLabsVoicePacksSection;
 	private volatile boolean piperPathInvalid = false;
 	private final JLabel voicePackSummary = new JLabel();
-	private final JPanel voicePackList = new JPanel(new DynamicGridLayout(0, 1, 0, 5));
+	private JPanel voicePackContent;
 	private final Map<String, ModelListItem> voicePackItems = new HashMap<>();
 
 	@Inject
@@ -264,14 +264,14 @@ public class MainSettingsPanel extends PluginPanel {
 	public void buildVoiceRepositorySegment() {
 		CollapsibleSection section =
 			buildSection("Piper Voice Packs", "Download and manage your piper voice models.", false);
+		voicePackContent = section.getContent();
 		voicePackSummary.setBorder(new EmptyBorder(0, 5, 0, 0));
-		section.getContent().add(voicePackSummary);
-		voicePackList.setOpaque(false);
-		section.getContent().add(voicePackList);
+		voicePackContent.add(voicePackSummary);
 
 		List<ModelRepository.ModelURL> modelURLS = modelRepository.getModelURLS();
 		for (ModelRepository.ModelURL modelUrl : modelURLS) {
 			ModelListItem listItem = new ModelListItem(textToSpeech, modelRepository, modelUrl);
+			section.getContent().add(listItem);
 			listItem.setOnEnabledChanged(() -> SwingUtilities.invokeLater(this::refreshVoicePackList));
 			voicePackItems.put(modelUrl.getModelName(), listItem);
 
@@ -329,7 +329,8 @@ public class MainSettingsPanel extends PluginPanel {
 		refreshVoicePackList();
 	}
 
-	// enabled packs first, then downloaded but disabled ones, then the rest; by name within each group
+	// enabled packs first, then downloaded but disabled ones, then the rest; by name within each group.
+	// Only these rows move, so anything else in the section stays where it is.
 	private void refreshVoicePackList() {
 		Map<String, Integer> groups = new HashMap<>();
 		int installed = 0;
@@ -347,16 +348,19 @@ public class MainSettingsPanel extends PluginPanel {
 			groups.put(modelName, isEnabled ? 0 : hasLocal ? 1 : 2);
 		}
 
-		voicePackList.removeAll();
-		voicePackItems.keySet().stream()
-			.sorted(Comparator.comparing((String modelName) -> groups.get(modelName))
-				.thenComparing(String.CASE_INSENSITIVE_ORDER))
-			.forEach(modelName -> voicePackList.add(voicePackItems.get(modelName)));
+		List<String> order = new ArrayList<>(voicePackItems.keySet());
+		order.sort(Comparator.comparing((String modelName) -> groups.get(modelName))
+			.thenComparing(String.CASE_INSENSITIVE_ORDER));
+		voicePackItems.values().forEach(voicePackContent::remove);
+		int index = voicePackContent.getComponentZOrder(voicePackSummary) + 1;
+		for (String modelName : order) {
+			voicePackContent.add(voicePackItems.get(modelName), index++);
+		}
 		voicePackSummary.setText(String.format("%d packs \u00b7 %d installed \u00b7 %d enabled",
 			voicePackItems.size(), installed, enabled));
 
-		voicePackList.revalidate();
-		voicePackList.repaint();
+		voicePackContent.revalidate();
+		voicePackContent.repaint();
 	}
 
 	public void buildPiperStatusSection() {
