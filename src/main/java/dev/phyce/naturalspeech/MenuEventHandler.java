@@ -7,6 +7,7 @@ import dev.phyce.naturalspeech.enums.Gender;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
+import dev.phyce.naturalspeech.tts.ExcludedVoices;
 import dev.phyce.naturalspeech.tts.MuteManager;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceID;
@@ -134,6 +135,32 @@ public class MenuEventHandler {
 		client.addChatMessage(ChatMessageType.CONSOLE, "", "Natural Speech: " + message, null);
 	}
 
+	// Exclude the character's current voice from random voices, or allow it again when the voice ID is excluded
+	private void addRandomExclusionEntry(Menu subMenu, VoiceID voiceID) {
+		ExcludedVoices excludedVoices = voiceManager.getExcludedVoices();
+		// a voice excluded with its whole voice pack can only be allowed again in the setting
+		if (excludedVoices.isModelExcluded(voiceID.getModelName())) return;
+
+		if (excludedVoices.isListed(voiceID)) {
+			subMenu.createMenuEntry(1)
+				.setOption("Allow this voice in random")
+				.setType(MenuAction.RUNELITE)
+				.onClick(e -> {
+					excludedVoices.allow(voiceID);
+					feedback(voiceID + " can be assigned at random again");
+				});
+		}
+		else {
+			subMenu.createMenuEntry(1)
+				.setOption("Exclude this voice from random")
+				.setType(MenuAction.RUNELITE)
+				.onClick(e -> {
+					excludedVoices.exclude(voiceID);
+					feedback(voiceID + " is no longer assigned at random");
+				});
+		}
+	}
+
 	/**
 	 * $1 name, $2 level text
 	 */
@@ -256,6 +283,8 @@ public class MenuEventHandler {
 							.build();
 					});
 			}
+
+			if (voiceID != null) addRandomExclusionEntry(subMenu, voiceID);
 
 			subMenu.createMenuEntry(1)
 				.setOption("Random female voice")

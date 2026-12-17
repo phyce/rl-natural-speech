@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import javax.annotation.CheckForNull;
+import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
@@ -58,6 +59,8 @@ public class VoiceManager {
 	private final ConfigManager configManager;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
 	private final GenderedVoiceMap genderedVoiceMap;
+	@Getter
+	private final ExcludedVoices excludedVoices;
 	private final List<Runnable> characterListeners = new CopyOnWriteArrayList<>();
 	private final Map<String, VoiceID> heardPlayers = new LinkedHashMap<>();
 	private final Map<String, VoiceID> heardNpcs = new LinkedHashMap<>();
@@ -72,6 +75,7 @@ public class VoiceManager {
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
 		this.genderedVoiceMap = new GenderedVoiceMap();
 		voiceConfig = new VoiceConfig();
+		this.excludedVoices = new ExcludedVoices(configManager, voiceConfig);
 		defaultVoiceConfig = VoiceConfig.fromJson(readDefaultVoiceConfig());
 
 		textToSpeech.addTextToSpeechListener(
@@ -162,7 +166,7 @@ public class VoiceManager {
 		List<VoiceID> voiceIDs = activeVoices(source, null);
 		if (voiceIDs.isEmpty()) return null;
 
-		return voiceIDs.get(Math.abs(hashCode) % voiceIDs.size());
+		return excludedVoices.pick(voiceIDs, hashCode);
 	}
 
 	@CheckForNull
@@ -172,9 +176,7 @@ public class VoiceManager {
 			return null;
 		}
 		int hashCode = standardized_username.hashCode();
-		int voice = Math.abs(hashCode) % voiceIDs.size();
-
-		return voiceIDs.get(voice);
+		return excludedVoices.pick(voiceIDs, hashCode);
 	}
 
 	private List<VoiceID> activeVoices(VoiceSource source, @CheckForNull Gender gender) {
@@ -235,7 +237,7 @@ public class VoiceManager {
 	public VoiceID randomVoice(@NonNull Gender gender, @NonNull VoiceSource source) {
 		List<VoiceID> voiceIDs = activeVoices(source, gender);
 		if (voiceIDs.isEmpty()) return null;
-		return voiceIDs.get((int) (Math.random() * voiceIDs.size()));
+		return excludedVoices.pickRandom(voiceIDs);
 	}
 
 	//<editor-fold desc="> Get">
