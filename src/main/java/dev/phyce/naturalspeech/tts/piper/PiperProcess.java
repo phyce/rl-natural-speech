@@ -27,6 +27,12 @@ public class PiperProcess {
 	private final ByteArrayOutputStream streamCapture = new ByteArrayOutputStream();
 	private final Path modelPath;
 	private final Process process;
+	private final PiperAudioSetup audioSetup;
+	// the audio length Piper logged for the line being generated, -1 until it logs it
+	private volatile double reportedAudioSeconds = -1;
+	private boolean lastAudioComplete = false;
+	// false once a clip came up short: the rest of it may still arrive and end up in front of a later clip
+	private boolean outputInSync = true;
 	private final BufferedWriter processStdIn;
 	private final Thread processStdInThread;
 	private final Thread processStdErrThread;
@@ -44,6 +50,7 @@ public class PiperProcess {
 		);
 
 		process = processBuilder.start();
+		audioSetup = new PiperAudioSetup(processBuilder.command(), modelPath);
 
 		processStdIn = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
 
@@ -103,6 +110,7 @@ public class PiperProcess {
 			String line;
 			while (!processStdErrThread.isInterrupted() && (line = reader.readLine()) != null) {
 				if (line.endsWith(" sec)")) {
+					reportedAudioSeconds = PiperAudioSetup.parseReportedAudioSeconds(line);
 					synchronized (streamCapture) {
 						streamCapture.notify();
 					}
@@ -117,16 +125,18 @@ public class PiperProcess {
 	// refactor: inlined the speak(TTSItem) method into one generateAudio function
 	public byte[] generateAudio(String text, int piperVoiceID) throws IOException, InterruptedException {
 		piperLocked.set(true);
+		lastAudioComplete = false;
 		byte[] audioClip;
 		try {
 			byte[] result = null;
 			boolean valid = false;
 
+			reportedAudioSeconds = -1;
 			synchronized (streamCapture) {
 				streamCapture.reset();
 			}
 
-			processStdIn.write(TextUtil.generateJson(text, piperVoiceID));
+			processStdIn.write(inputLine(text, piperVoiceID));
 			processStdIn.newLine();
 			processStdIn.flush();
 
@@ -136,6 +146,12 @@ public class PiperProcess {
 				if (!valid) {
 					result = streamCapture.toByteArray();
 				}
+
+				if (outputInSync && (result == null || !audioSetup.isComplete(result.length, reportedAudioSeconds))) {
+					outputInSync = false;
+					log.info("{}: audio came up short, this process's clips won't be cached until Piper is restarted", this);
+				}
+				lastAudioComplete = outputInSync;
 			}
 
 			audioClip = result;
@@ -151,6 +167,25 @@ public class PiperProcess {
 
 	public long getPid() {
 		return process.pid();
+	}
+
+	/**
+	 * Key for the audio this process makes for one input: its setup (model, speed, ...)
+	 * and the exact line generateAudio writes to Piper.
+	 */
+	public String audioCacheKey(String text, int piperVoiceID) {
+		return audioSetup.cacheKey(inputLine(text, piperVoiceID));
+	}
+
+	/**
+	 * True if the clip the last generateAudio call returned holds all the speech Piper reported for it.
+	 */
+	public boolean isLastAudioComplete() {
+		return lastAudioComplete;
+	}
+
+	private static String inputLine(String text, int piperVoiceID) {
+		return TextUtil.generateJson(text, piperVoiceID);
 	}
 
 	public CompletableFuture<PiperProcess> onExit() {
