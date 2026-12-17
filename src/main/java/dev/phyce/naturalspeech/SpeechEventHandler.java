@@ -155,6 +155,7 @@ public class SpeechEventHandler {
 					log.error("Player dialog textWidget or textWidget.getText() is null");
 					return;
 				}
+				if (spamDetection.containsMutedWord(textWidget.getText())) return;
 				log.trace("Player dialog textWidget detected:{}", textWidget.getText());
 				String text = Text.sanitizeMultilineText(textWidget.getText());
 				if (config.dialogTextReplacementsEnabled()) {
@@ -193,6 +194,7 @@ public class SpeechEventHandler {
 					log.error("NPC name textWidget is null");
 					return;
 				}
+				if (spamDetection.containsMutedWord(textWidget.getText())) return;
 				log.trace("NPC dialog textWidget detected:{}", textWidget.getText());
 
 				String text = Text.sanitizeMultilineText(textWidget.getText());
@@ -243,6 +245,7 @@ public class SpeechEventHandler {
 			if (isBossNpc(npc)) return;
 			if (BossRegions.inBossRegion(client)) return;
 			if (!muteManager.isNpcAllowed(npc)) return;
+			if (spamDetection.containsMutedWord(event.getOverheadText())) return;
 			if (duplicateSuppressor.shouldSuppress("npc:" + npc.getName(), event.getOverheadText())) return;
 
 			int distance = PluginHelper.getActorDistance(event.getActor());
@@ -429,6 +432,17 @@ public class SpeechEventHandler {
 
 		if (spamDetection.isSpam(message.getName(), message.getMessage())) {
 			log.trace("Muting message. Spam detected. Message:{}", message.getMessage());
+			return true;
+		}
+
+		if (spamDetection.containsMutedWord(message.getMessage())) {
+			log.trace("Muting message. Contains a muted word. Message:{}", message.getMessage());
+			return true;
+		}
+
+		if (speechTypeFor(message) == SpeechType.SYSTEM_MESSAGES
+			&& !spamDetection.isSystemMessageAllowed(message.getMessage())) {
+			log.trace("Muting message. System message isn't listed. Message:{}", message.getMessage());
 			return true;
 		}
 
