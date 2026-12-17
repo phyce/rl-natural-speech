@@ -2,9 +2,12 @@ package dev.phyce.naturalspeech.tts;
 
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
+import dev.phyce.naturalspeech.configs.VoiceConfig;
+import dev.phyce.naturalspeech.configs.json.uservoiceconfigs.CharacterVoiceDatum;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.annotation.CheckForNull;
@@ -14,7 +17,8 @@ import net.runelite.client.config.ConfigManager;
 
 /**
  * Voices that are skipped whenever a voice is picked at random: the voice IDs and whole voice packs
- * from the "Excluded random voices" setting. Voices set explicitly for a character are not affected.
+ * from the "Excluded random voices" setting, and with "Don't give assigned voices to others"
+ * also every voice set for a player or NPC. Voices set explicitly for a character are not affected.
  */
 @Slf4j
 public class ExcludedVoices {
@@ -23,13 +27,23 @@ public class ExcludedVoices {
 	private static final String WHOLE_PACK_SUFFIX = ":*";
 
 	private final ConfigManager configManager;
+	private final VoiceConfig voiceConfig;
 
 	private String parsedText = "";
 	private Set<VoiceID> excludedVoiceIDs = Set.of();
 	private Set<String> excludedModels = Set.of();
 
-	public ExcludedVoices(ConfigManager configManager) {
+	// Voices set for players and NPCs, rebuilt only when the saved voice config or your own voice changes
+	@CheckForNull
+	private Set<VoiceID> assignedVoiceIDs;
+	@CheckForNull
+	private String assignedFromVoiceConfig;
+	@CheckForNull
+	private String assignedFromPersonalVoice;
+
+	public ExcludedVoices(ConfigManager configManager, VoiceConfig voiceConfig) {
 		this.configManager = configManager;
+		this.voiceConfig = voiceConfig;
 	}
 
 	/**
@@ -52,10 +66,11 @@ public class ExcludedVoices {
 			if (candidates.isEmpty()) return null;
 		}
 
+		Set<VoiceID> assigned = assignedVoices();
 		int start = Math.abs(hashCode) % candidates.size();
 		for (int i = 0; i < candidates.size(); i++) {
 			VoiceID voiceID = candidates.get((start + i) % candidates.size());
-			if (!excludes(voiceID)) return voiceID;
+			if (!excludes(voiceID) && !assigned.contains(voiceID)) return voiceID;
 		}
 		return null;
 	}
@@ -63,8 +78,9 @@ public class ExcludedVoices {
 	@CheckForNull
 	public synchronized VoiceID pickRandom(@NonNull List<VoiceID> pool) {
 		refresh();
+		Set<VoiceID> assigned = assignedVoices();
 		List<VoiceID> allowed = pool.stream()
-			.filter(voiceID -> !excludes(voiceID))
+			.filter(voiceID -> !excludes(voiceID) && !assigned.contains(voiceID))
 			.collect(Collectors.toList());
 		if (allowed.isEmpty()) return null;
 		return allowed.get((int) (Math.random() * allowed.size()));
@@ -181,5 +197,47 @@ public class ExcludedVoices {
 	private static VoiceID parseVoiceID(String token) {
 		if (token.endsWith(WHOLE_PACK_SUFFIX)) return null;
 		return VoiceID.fromIDString(token);
+	}
+
+	/**
+	 * With "Don't give assigned voices to others" on: every voice set for a player or NPC, and your own voice.
+	 * The set is cached and only rebuilt when the saved voice config or the "your voice" setting changes,
+	 * which every right-click, voice picker and Set Voices tab change does.
+	 */
+	private Set<VoiceID> assignedVoices() {
+		String reserve = configManager.getConfiguration(CONFIG_GROUP, ConfigKeys.RESERVE_ASSIGNED_VOICES);
+		if (!Boolean.parseBoolean(reserve)) return Set.of();
+
+		String savedVoiceConfig = configManager.getConfiguration(CONFIG_GROUP, VoiceManager.VOICE_CONFIG_FILE);
+		String personalVoice = configManager.getConfiguration(CONFIG_GROUP, ConfigKeys.PERSONAL_VOICE);
+		if (assignedVoiceIDs != null
+			&& Objects.equals(savedVoiceConfig, assignedFromVoiceConfig)
+			&& Objects.equals(personalVoice, assignedFromPersonalVoice)) {
+			return assignedVoiceIDs;
+		}
+
+		Set<VoiceID> voiceIDs = new HashSet<>();
+		voiceConfig.listPlayerVoices().stream()
+			// the system, dialog, Twitch and global NPC voices aren't a character's own voice
+			.filter(datum -> !MagicUsernames.isMagicUsername(datum.getPlayerName()))
+			.forEach(datum -> addVoices(voiceIDs, datum));
+		voiceConfig.listNpcIdVoices().forEach(datum -> addVoices(voiceIDs, datum));
+		voiceConfig.listNpcNameVoices().forEach(datum -> addVoices(voiceIDs, datum));
+		if (personalVoice != null) {
+			VoiceID ownVoice = VoiceID.fromIDString(personalVoice);
+			if (ownVoice != null) voiceIDs.add(ownVoice);
+		}
+
+		assignedVoiceIDs = Set.copyOf(voiceIDs);
+		assignedFromVoiceConfig = savedVoiceConfig;
+		assignedFromPersonalVoice = personalVoice;
+		log.debug("Keeping {} assigned voices out of random voice assignment", assignedVoiceIDs.size());
+		return assignedVoiceIDs;
+	}
+
+	private static void addVoices(Set<VoiceID> voiceIDs, CharacterVoiceDatum datum) {
+		for (VoiceID voiceID : datum.getVoiceIDs()) {
+			if (voiceID != null) voiceIDs.add(voiceID);
+		}
 	}
 }

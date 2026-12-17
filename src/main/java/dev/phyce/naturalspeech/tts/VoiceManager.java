@@ -74,8 +74,8 @@ public class VoiceManager {
 		this.configManager = configManager;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
 		this.genderedVoiceMap = new GenderedVoiceMap();
-		this.excludedVoices = new ExcludedVoices(configManager);
 		voiceConfig = new VoiceConfig();
+		this.excludedVoices = new ExcludedVoices(configManager, voiceConfig);
 		defaultVoiceConfig = VoiceConfig.fromJson(readDefaultVoiceConfig());
 
 		textToSpeech.addTextToSpeechListener(

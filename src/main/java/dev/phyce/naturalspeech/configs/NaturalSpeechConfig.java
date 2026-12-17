@@ -18,6 +18,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String SYSTEM_VOICE = "systemVoice";
 		public static final String TWITCH_VOICE = "twitchVoice";
 		public static final String EXCLUDED_VOICES = "excludedVoices";
+		public static final String RESERVE_ASSIGNED_VOICES = "reserveAssignedVoices";
 		public static final String AUTO_START = "autoStart";
 		public static final String DISTANCE_FADE = "distanceFade";
 		public static final String MASTER_VOLUME = "masterVolume";
@@ -238,6 +239,18 @@ public interface NaturalSpeechConfig extends Config {
 	)
 	default String excludedVoices() {
 		return "";
+	}
+
+	@ConfigItem(
+		position=15,
+		keyName=ConfigKeys.RESERVE_ASSIGNED_VOICES,
+		name="Don't give assigned voices to others",
+		description="Voices you set for a player or NPC, and your personal voice, are never assigned at random " +
+			"to anyone else.",
+		section=generalSettingsSection
+	)
+	default boolean reserveAssignedVoices() {
+		return false;
 	}
 
 	//</editor-fold>
