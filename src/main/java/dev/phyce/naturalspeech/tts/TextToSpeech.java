@@ -91,7 +91,9 @@ public class TextToSpeech {
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
 		this.httpClient = httpClient;
 		this.gson = gson;
-		this.playbackGate = new PlaybackGate(config::sequentialPlaybackEnabled, config::sequentialPlaybackQueueSize);
+		this.playbackGate = new PlaybackGate(
+			() -> config.sequentialPlaybackEnabled() ? 1 : config.maxVoicesAtOnce(),
+			config::sequentialPlaybackQueueSize);
 
 		loadModelConfig();
 	}
