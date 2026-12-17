@@ -43,6 +43,7 @@ public class NaturalSpeechPlugin extends Plugin {
 
 	private static final String LEGACY_CONFIG_GROUP = "NaturalSpeech";
 	private static final String ELEVENLABS_CACHE_DIRECTORY = "elevenlabs-cache";
+	private static final String PIPER_CACHE_DIRECTORY = "piper-cache";
 
 	//<editor-fold desc="> RuneLite Dependencies">
 	@Inject
@@ -147,6 +148,7 @@ public class NaturalSpeechPlugin extends Plugin {
 
 		try {
 			textToSpeech.setElevenLabsCacheDirectory(getPluginDirectory().joinSegment(ELEVENLABS_CACHE_DIRECTORY));
+			textToSpeech.setPiperCacheDirectory(getPluginDirectory().joinSegment(PIPER_CACHE_DIRECTORY));
 		} catch (IOException e) {
 			log.error("Failed to open the ElevenLabs cache directory", e);
 		}

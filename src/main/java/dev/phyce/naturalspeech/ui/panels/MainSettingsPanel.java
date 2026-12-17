@@ -320,6 +320,19 @@ public class MainSettingsPanel extends PluginPanel {
 		JPanel piperFileChoosePanel = buildPiperFileChoose();
 		section.getContent().add(piperFileChoosePanel);
 
+		JButton clearPiperCacheButton = new JButton("Clear cache");
+		clearPiperCacheButton.setToolTipText("Delete all cached Piper audio");
+		clearPiperCacheButton.addActionListener(e -> {
+			int result = JOptionPane.showConfirmDialog(this, "Delete all cached Piper audio?", "Clear cache",
+				JOptionPane.YES_NO_OPTION);
+			if (result == JOptionPane.YES_OPTION) {
+				textToSpeech.clearPiperCache();
+			}
+		});
+		JPanel piperCachePanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+		piperCachePanel.add(clearPiperCacheButton);
+		section.getContent().add(piperCachePanel);
+
 		JPanel piperProcessMonitorPanel = buildPiperProcessMonitorPanel();
 		section.getContent().add(piperProcessMonitorPanel);
 	}

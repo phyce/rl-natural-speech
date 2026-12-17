@@ -1,5 +1,6 @@
 package dev.phyce.naturalspeech.tts.piper;
 
+import dev.phyce.naturalspeech.tts.AudioCache;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
 import dev.phyce.naturalspeech.tts.ModelRepository;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.IntSupplier;
+import javax.annotation.CheckForNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Value;
@@ -38,6 +40,8 @@ public class Piper {
 	private final Thread processAudioQueueThread;
 
 	private final List<PiperProcessLifetimeListener> piperProcessLifetimeListeners = new ArrayList<>();
+	@CheckForNull
+	private volatile AudioCache audioCache;
 
 	/**
 	 * Create a piper and immediately start
@@ -132,7 +136,7 @@ public class Piper {
 					byte[] audioClip;
 					try {
 						triggerOnPiperProcessBusy(process);
-						audioClip = process.generateAudio(task.getText(), task.getVoiceID().getPiperVoiceID());
+						audioClip = generateAudio(process, task);
 						triggerOnPiperProcessDone(process);
 					} catch (IOException | InterruptedException e) {
 						// PiperProcess exited unexpectedly, remove the process
@@ -250,6 +254,32 @@ public class Piper {
 			if (process.isAlive()) result++;
 		}
 		return result;
+	}
+
+	/**
+	 * @param audioCache where to reuse audio for repeated lines, null to always generate.
+	 */
+	public void setAudioCache(@CheckForNull AudioCache audioCache) {
+		this.audioCache = audioCache;
+	}
+
+	// Reuses the audio of an identical earlier line (same model, voice, text and settings) if it is cached,
+	// otherwise generates it and caches it if it came out complete.
+	private byte[] generateAudio(PiperProcess process, PiperTask task) throws IOException, InterruptedException {
+		String text = task.getText();
+		int piperVoiceID = task.getVoiceID().getPiperVoiceID();
+		AudioCache cache = audioCache;
+		if (cache == null || !cache.isEnabled()) return process.generateAudio(text, piperVoiceID);
+
+		String cacheKey = process.audioCacheKey(text, piperVoiceID);
+		byte[] audioClip = cache.get(cacheKey);
+		if (audioClip != null && audioClip.length > 0) return audioClip;
+
+		audioClip = process.generateAudio(text, piperVoiceID);
+		if (audioClip != null && audioClip.length > 0 && process.isLastAudioComplete()) {
+			cache.put(cacheKey, audioClip);
+		}
+		return audioClip;
 	}
 
 	public void stop() {

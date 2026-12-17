@@ -59,6 +59,7 @@ public class TextToSpeech {
 	private Map<String, String> shortenedPhrases;
 
 	private static final String COMMON_ABBREVIATIONS_RESOURCE = "common_abbreviations.txt";
+	private static final int PIPER_CACHE_SIZE_MB = 128;
 
 	private final java.util.concurrent.atomic.AtomicInteger dialogGen = new java.util.concurrent.atomic.AtomicInteger(0);
 	private final PlaybackGate playbackGate;
@@ -67,6 +68,7 @@ public class TextToSpeech {
 	private final Map<String, Piper> pipers = new HashMap<>();
 	private volatile ElevenLabsEngine elevenLabsEngine;
 	private Filepath elevenLabsCacheDirectory;
+	private volatile AudioCache piperCache;
 	private final List<TextToSpeechListener> textToSpeechListeners = new ArrayList<>();
 	@Getter
 	private boolean piperStarted = false;
@@ -356,6 +358,7 @@ public class TextToSpeech {
 			}
 		);
 
+		piper.setAudioCache(piperCache);
 		pipers.put(modelLocal.getModelName(), piper);
 
 		triggerOnPiperStart(piper);
@@ -427,6 +430,16 @@ public class TextToSpeech {
 			if (voice.getPiperVoiceID() == voiceID.getPiperVoiceID()) return voice.getName();
 		}
 		return null;
+	}
+
+	public void setPiperCacheDirectory(Filepath cacheDirectory) {
+		piperCache = new AudioCache(cacheDirectory, () -> PIPER_CACHE_SIZE_MB, config::piperCacheEnabled, "Piper");
+	}
+
+	public void clearPiperCache() {
+		AudioCache cache = piperCache;
+		// off the Swing thread, deleting many small files can take a moment
+		if (cache != null) modelRepository.getExecutor().execute(cache::clear);
 	}
 
 	public void triggerOnPiperStart(Piper piper) {

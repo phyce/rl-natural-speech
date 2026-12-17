@@ -52,6 +52,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String MESSAGE_DUPLICATE_SUPPRESSOR = "messageDuplicateSuppressor";
 		public static final String SEQUENTIAL_PLAYBACK = "sequentialPlayback";
 		public static final String SEQUENTIAL_PLAYBACK_QUEUE_SIZE = "sequentialPlaybackQueueSize";
+		public static final String PIPER_CACHE = "piperCache";
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
@@ -225,6 +226,17 @@ public interface NaturalSpeechConfig extends Config {
 	//	default int playbackSpeed() {
 	//		return 100;
 	//	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.PIPER_CACHE,
+		name="Cache Piper audio",
+		description="Reuse Piper audio for repeated lines instead of generating it again. Uses up to 128 MB of disk space, use Clear cache under Piper Status in the Natural Speech panel to delete it.",
+		section=generalSettingsSection
+	)
+	default boolean piperCacheEnabled() {
+		return true;
+	}
 
 	//</editor-fold>
 
