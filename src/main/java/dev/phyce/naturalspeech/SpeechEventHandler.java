@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.enums.BossRegions;
 import static dev.phyce.naturalspeech.enums.Locations.inGrandExchange;
+import dev.phyce.naturalspeech.enums.RandomEventNpcs;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.ModelLocalUnavailableException;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
@@ -78,6 +79,7 @@ public class SpeechEventHandler {
 		VoiceID voiceId;
 		username = Text.standardize(message.getName());
 		message.setName(username);
+		playerOverheadText.onChatMessage(message.getType(), username, client.getTickCount());
 		String text = TextUtil.stripChatTags(message.getMessage());
 
 		if (isChatMessageMuted(message)) return;
@@ -242,6 +244,7 @@ public class SpeechEventHandler {
 
 			if (isBossNpc(npc)) return;
 			if (BossRegions.inBossRegion(client)) return;
+			if (config.muteRandomEvents() && RandomEventNpcs.isRandomEventNpc(npc.getId())) return;
 			if (!muteManager.isNpcAllowed(npc)) return;
 			if (duplicateSuppressor.shouldSuppress("npc:" + npc.getName(), event.getOverheadText())) return;
 
@@ -262,6 +265,9 @@ public class SpeechEventHandler {
 					"Voice Selection ran out of options for NPC. No suitable active voice found NPC ID:{} NPC name:{}",
 					npc.getId(), npc.getName());
 			}
+		} else if (event.getActor() instanceof Player) {
+			if (!config.playerOverheadEnabled()) return;
+			onPlayerOverheadText((Player) event.getActor(), event.getOverheadText());
 		}
 	}
 
@@ -272,6 +278,64 @@ public class SpeechEventHandler {
 
 		String hpHudName = composition.getStringValue(ParamID.NPC_HP_NAME);
 		return hpHudName != null && !hpHudName.isEmpty();
+	}
+
+	private final PlayerOverheadText playerOverheadText = new PlayerOverheadText();
+
+	private void onPlayerOverheadText(Player player, String overheadText) {
+		if (player.getName() == null || overheadText == null || overheadText.isEmpty()) return;
+		String username = Text.standardize(player.getName());
+		int tick = client.getTickCount();
+
+		if (!playerOverheadText.offer(username, overheadText)) return;
+		// Public chat sets overhead text too, wait for this client tick's chat messages before deciding
+		clientThread.invokeAtTickEnd(() -> {
+			String text = playerOverheadText.take(username, tick);
+			if (text != null) speakPlayerOverhead(player, username, text);
+		});
+	}
+
+	private void speakPlayerOverhead(Player player, String username, String overheadText) {
+		if (!textToSpeech.isAnyEngineRunning() || !config.playerOverheadEnabled()) return;
+		if (isAreaDisabled() || isTooCrowded()) return;
+
+		boolean isLocalPlayer = player == client.getLocalPlayer();
+		if (isLocalPlayer ? config.muteSelf() : isOtherPlayerMuted(player, username)) return;
+
+		String text = TextUtil.stripChatTags(overheadText);
+		if (!TextUtil.containAlphaNumeric(text)) return;
+		if (duplicateSuppressor.shouldSuppress("player:" + username, text)) return;
+
+		String queueName = isLocalPlayer ? MagicUsernames.LOCAL_USER : username;
+		int distance = isLocalPlayer || !config.distanceFadeEnabled() ? 0 : getDistance(username);
+		int volumeBoost = 0;
+		if (!isLocalPlayer && config.friendsVolumeBoost() > 0 && PluginHelper.isFriend(username)) {
+			volumeBoost = config.friendsVolumeBoost();
+		}
+
+		VoiceID voiceId;
+		try {
+			voiceId = voiceManager.getVoiceIDFromUsername(queueName, voiceManager.getSource(SpeechType.PUBLIC_CHAT));
+		} catch (VoiceSelectionOutOfOption e) {
+			log.debug("Voice Selection ran out of options for player overhead text. No suitable active voice found name:{}",
+				username);
+			return;
+		}
+		if (!isLocalPlayer) voiceManager.rememberHeardPlayer(username, voiceId);
+
+		text = textToSpeech.expandShortenedPhrases(text);
+		text = TextUtil.renderLargeNumbers(text);
+		text = TextUtil.removeNumericCommas(text);
+		log.debug("Player overhead text spoken with {} for {}: {}", voiceId, username, text);
+		textToSpeech.speak(voiceId, text, distance, volumeBoost, queueName);
+	}
+
+	// The same mutes public chat from other players goes through
+	private boolean isOtherPlayerMuted(Player player, String username) {
+		if (config.muteOthers()) return true;
+		if (config.friendsOnlyMode() && !PluginHelper.isFriend(username)) return true;
+		if (player.getCombatLevel() < config.muteLevelThreshold()) return true;
+		return !muteManager.isUsernameAllowed(username);
 	}
 
 	public static boolean isChatInnerVoice(ChatMessage message) {
