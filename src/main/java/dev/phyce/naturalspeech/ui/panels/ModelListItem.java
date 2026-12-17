@@ -25,6 +25,7 @@ import javax.swing.LayoutStyle;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -56,6 +57,9 @@ public class ModelListItem extends JPanel {
 	}
 
 	private MouseAdapter contextMenuMouseListener;
+	// run on the Swing thread after the user switches this voice pack on or off
+	@Setter
+	private Runnable onEnabledChanged;
 
 	public ModelListItem(TextToSpeech textToSpeech, ModelRepository modelRepository,
 						 ModelRepository.ModelURL modelUrl) {
@@ -98,6 +102,7 @@ public class ModelListItem extends JPanel {
 			l -> {
 				log.debug("Toggling {} into {}", modelUrl.getModelName(), toggleButton.isSelected());
 				textToSpeech.getModelConfig().setModelEnabled(modelUrl.getModelName(), toggleButton.isSelected());
+				if (onEnabledChanged != null) onEnabledChanged.run();
 				try {
 					ModelRepository.ModelLocal modelLocal = modelRepository.loadModelLocal(modelUrl.getModelName());
 					if (textToSpeech.isPiperStarted()) {

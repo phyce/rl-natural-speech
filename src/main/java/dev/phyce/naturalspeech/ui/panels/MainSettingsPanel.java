@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,9 @@ public class MainSettingsPanel extends PluginPanel {
 	private CollapsibleSection elevenLabsStatusSection;
 	private CollapsibleSection elevenLabsVoicePacksSection;
 	private volatile boolean piperPathInvalid = false;
+	private final JLabel voicePackSummary = new JLabel();
+	private final JPanel voicePackList = new JPanel(new DynamicGridLayout(0, 1, 0, 5));
+	private final Map<String, ModelListItem> voicePackItems = new HashMap<>();
 
 	@Inject
 	public MainSettingsPanel(
@@ -260,11 +264,16 @@ public class MainSettingsPanel extends PluginPanel {
 	public void buildVoiceRepositorySegment() {
 		CollapsibleSection section =
 			buildSection("Piper Voice Packs", "Download and manage your piper voice models.", false);
+		voicePackSummary.setBorder(new EmptyBorder(0, 5, 0, 0));
+		section.getContent().add(voicePackSummary);
+		voicePackList.setOpaque(false);
+		section.getContent().add(voicePackList);
 
 		List<ModelRepository.ModelURL> modelURLS = modelRepository.getModelURLS();
 		for (ModelRepository.ModelURL modelUrl : modelURLS) {
 			ModelListItem listItem = new ModelListItem(textToSpeech, modelRepository, modelUrl);
-			section.getContent().add(listItem);
+			listItem.setOnEnabledChanged(() -> SwingUtilities.invokeLater(this::refreshVoicePackList));
+			voicePackItems.put(modelUrl.getModelName(), listItem);
 
 			ModelRepository.ModelRepositoryListener modelRepoListener = new ModelRepository.ModelRepositoryListener() {
 				@Override
@@ -302,6 +311,52 @@ public class MainSettingsPanel extends PluginPanel {
 		};
 		modelRepository.addRepositoryChangedListener(speechGenerationRepoListener);
 		this.modelRepositoryListeners.add(speechGenerationRepoListener);
+
+		// re-sort and recount after a download, a removal or a Piper path change
+		ModelRepository.ModelRepositoryListener voicePackListListener = new ModelRepository.ModelRepositoryListener() {
+			@Override
+			public void onRepositoryChanged(String modelName) {
+				SwingUtilities.invokeLater(MainSettingsPanel.this::refreshVoicePackList);
+			}
+
+			@Override
+			public void onRefresh() {
+				SwingUtilities.invokeLater(MainSettingsPanel.this::refreshVoicePackList);
+			}
+		};
+		modelRepository.addRepositoryChangedListener(voicePackListListener);
+		this.modelRepositoryListeners.add(voicePackListListener);
+		refreshVoicePackList();
+	}
+
+	// enabled packs first, then downloaded but disabled ones, then the rest; by name within each group
+	private void refreshVoicePackList() {
+		Map<String, Integer> groups = new HashMap<>();
+		int installed = 0;
+		int enabled = 0;
+		for (String modelName : voicePackItems.keySet()) {
+			boolean hasLocal;
+			try {
+				hasLocal = modelRepository.hasModelLocal(modelName);
+			} catch (IOException ignored) {
+				hasLocal = false;
+			}
+			boolean isEnabled = hasLocal && textToSpeech.getModelConfig().isModelEnabled(modelName);
+			if (hasLocal) installed++;
+			if (isEnabled) enabled++;
+			groups.put(modelName, isEnabled ? 0 : hasLocal ? 1 : 2);
+		}
+
+		voicePackList.removeAll();
+		voicePackItems.keySet().stream()
+			.sorted(Comparator.comparing((String modelName) -> groups.get(modelName))
+				.thenComparing(String.CASE_INSENSITIVE_ORDER))
+			.forEach(modelName -> voicePackList.add(voicePackItems.get(modelName)));
+		voicePackSummary.setText(String.format("%d packs \u00b7 %d installed \u00b7 %d enabled",
+			voicePackItems.size(), installed, enabled));
+
+		voicePackList.revalidate();
+		voicePackList.repaint();
 	}
 
 	public void buildPiperStatusSection() {
