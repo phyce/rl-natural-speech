@@ -40,6 +40,7 @@ public class ElevenLabsVoiceRepository {
 	private final Gson gson;
 	private final NaturalSpeechConfig config;
 	private final ConfigManager configManager;
+	private final ElevenLabsErrorNotice errorNotice;
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
 	@Getter
@@ -52,11 +53,12 @@ public class ElevenLabsVoiceRepository {
 
 	@Inject
 	public ElevenLabsVoiceRepository(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config,
-									 ConfigManager configManager) {
+									 ConfigManager configManager, ElevenLabsErrorNotice errorNotice) {
 		this.httpClient = httpClient;
 		this.gson = gson;
 		this.config = config;
 		this.configManager = configManager;
+		this.errorNotice = errorNotice;
 	}
 
 	public boolean hasApiKey() {
@@ -110,7 +112,8 @@ public class ElevenLabsVoiceRepository {
 		httpClient.newCall(request).enqueue(new Callback() {
 			@Override
 			public void onFailure(Call call, IOException e) {
-				log.warn("Failed to load ElevenLabs voices", e);
+				errorNotice.error("voices " + e.getClass().getName(),
+					"ElevenLabs couldn't load your voices: " + ElevenLabsErrors.describe(e), e.toString());
 				finish(generation, List.of(), "Could not reach ElevenLabs");
 			}
 
@@ -119,7 +122,7 @@ public class ElevenLabsVoiceRepository {
 				try (response) {
 					ResponseBody body = response.body();
 					if (!response.isSuccessful() || body == null) {
-						log.warn("Failed to load ElevenLabs voices, HTTP {}", response.code());
+						reportHttpFailure(response.code(), body);
 						finish(generation, List.of(), describe(response.code()));
 						return;
 					}
@@ -136,11 +139,29 @@ public class ElevenLabsVoiceRepository {
 						finish(generation, collected, null);
 					}
 				} catch (JsonParseException e) {
-					log.warn("Failed to read ElevenLabs voices", e);
+					errorNotice.error("voices " + e.getClass().getName(),
+						"ElevenLabs couldn't load your voices: unexpected response", e.toString());
 					finish(generation, List.of(), "Unexpected response from ElevenLabs");
 				}
 			}
 		});
+	}
+
+	private void reportHttpFailure(int code, @CheckForNull ResponseBody body) {
+		String errorBody = "";
+		if (body != null) {
+			try {
+				// before anything is shortened, so a cut can't leave part of the API key behind
+				errorBody = errorNotice.redact(body.string());
+			} catch (IOException ignored) {
+				// report the status code alone
+			}
+		}
+
+		errorNotice.error("voices " + ElevenLabsErrors.reasonKey(gson, code, errorBody),
+			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't load your voices", code, errorBody),
+			errorBody.isBlank() ? null
+				: "Response: " + ElevenLabsErrors.oneLine(errorBody, ElevenLabsErrors.MAX_BODY_LENGTH));
 	}
 
 	private synchronized void finish(int generation, List<ElevenLabsVoice> fetched, @CheckForNull String fetchError) {
