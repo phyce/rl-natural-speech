@@ -12,11 +12,15 @@ import dev.phyce.naturalspeech.configs.json.ttsconfigs.ModelConfigDatum;
 import dev.phyce.naturalspeech.configs.json.ttsconfigs.PiperConfigDatum;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
+import dev.phyce.naturalspeech.errorlog.ErrorSource;
+import dev.phyce.naturalspeech.errorlog.ErrorText;
+import dev.phyce.naturalspeech.errorlog.PluginErrorLog;
 import dev.phyce.naturalspeech.exceptions.ModelLocalUnavailableException;
 import dev.phyce.naturalspeech.exceptions.PiperNotActiveException;
 import dev.phyce.naturalspeech.helpers.PluginHelper;
 import dev.phyce.naturalspeech.macos.MacUnquarantine;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsCache;
+import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsCreditsNotice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsEngine;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoiceRepository;
@@ -27,6 +31,7 @@ import dev.phyce.naturalspeech.utils.TextUtil;
 import static dev.phyce.naturalspeech.utils.TextUtil.splitSentence;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,6 +58,7 @@ public class TextToSpeech {
 	private final ModelRepository modelRepository;
 	private final NaturalSpeechConfig config;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
+	private final ElevenLabsCreditsNotice elevenLabsCreditsNotice;
 	private final OkHttpClient httpClient;
 	private final Gson gson;
 
@@ -81,6 +87,7 @@ public class TextToSpeech {
 		NaturalSpeechRuntimeConfig runtimeConfig,
 		NaturalSpeechConfig config,
 		ElevenLabsVoiceRepository elevenLabsVoiceRepository,
+		ElevenLabsCreditsNotice elevenLabsCreditsNotice,
 		OkHttpClient httpClient,
 		Gson gson) {
 		this.runtimeConfig = runtimeConfig;
@@ -89,6 +96,7 @@ public class TextToSpeech {
 		this.modelRepository = modelRepository;
 		this.config = config;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
+		this.elevenLabsCreditsNotice = elevenLabsCreditsNotice;
 		this.httpClient = httpClient;
 		this.gson = gson;
 		this.playbackGate = new PlaybackGate(config::sequentialPlaybackEnabled, config::sequentialPlaybackQueueSize);
@@ -99,6 +107,7 @@ public class TextToSpeech {
 	// <editor-fold desc="> API">
 	public void startPiper() {
 		if (!isPiperPathValid()) {
+			reportInvalidPiperPath();
 			triggerOnPiperInvalid();
 			return;
 		}
@@ -115,11 +124,14 @@ public class TextToSpeech {
 						piperStarted = true;
 					}
 				} catch (IOException e) {
-					log.error("Failed to start {}", modelURL.getModelName(), e);
+					PluginErrorLog.error(ErrorSource.PIPER,
+						"Could not start Piper for " + modelURL.getModelName() + ": " + ErrorText.describe(e),
+						"Piper path: " + runtimeConfig.getPiperPath(), e);
 				}
 			}
 		} catch (RuntimeException e) {
-			log.error("Unexpected exception starting text to speech", e);
+			PluginErrorLog.error(ErrorSource.PIPER, "Unexpected error while starting Piper: " + ErrorText.describe(e),
+				"Piper path: " + runtimeConfig.getPiperPath(), e);
 			return;
 		}
 
@@ -163,10 +175,17 @@ public class TextToSpeech {
 		try {
 			boolean isElevenLabs = voiceID.getEngine() == SpeechEngine.ELEVENLABS;
 			if (!isElevenLabs && !modelRepository.hasModelLocal(voiceID.modelName)) {
+				PluginErrorLog.warn(ErrorSource.PIPER,
+					"Voice pack " + voiceID.getModelName() + " is not downloaded, a message was not spoken",
+					speechDetails(voiceID, text));
 				throw new ModelLocalUnavailableException(text, voiceID);
 			}
 
 			if (!isModelActive(voiceID.getModelName())) {
+				PluginErrorLog.warn(isElevenLabs ? ErrorSource.ELEVENLABS : ErrorSource.PIPER,
+					(isElevenLabs ? "ElevenLabs model " : "Piper voice pack ") + voiceID.getModelName()
+						+ " is not running" + (isElevenLabs ? " or not enabled" : "") + ", a message was not spoken",
+					speechDetails(voiceID, text));
 				throw new PiperNotActiveException(text, voiceID);
 			}
 
@@ -193,8 +212,16 @@ public class TextToSpeech {
 				piper.speak(sentence, voiceID, volume, audioQueueName, generation);
 			}
 		} catch (IOException e) {
+			PluginErrorLog.error(ErrorSource.PIPER,
+				"Could not speak with " + voiceID.getModelName() + ": " + ErrorText.describe(e),
+				speechDetails(voiceID, text), e);
 			throw new RuntimeException("Error loading " + voiceID, e);
 		}
+	}
+
+	// The spoken text can be other players' chat, so only its length goes into the error log.
+	private static String speechDetails(VoiceID voiceID, String text) {
+		return "Voice: " + voiceID + "\nText length: " + text.length() + " characters";
 	}
 
 	public int pendingAudioCount() {
@@ -323,6 +350,16 @@ public class TextToSpeech {
 		} else {
 			return piper_file.exists() && piper_file.canExecute() && !piper_file.isDirectory();
 		}
+	}
+
+	private void reportInvalidPiperPath() {
+		Path piperPath = runtimeConfig.getPiperPath();
+		// No Piper folder at all means Piper was never set up (e.g. ElevenLabs-only users), don't log that every start.
+		Path piperFolder = piperPath.getParent();
+		if (piperFolder == null || !piperFolder.toFile().isDirectory()) return;
+
+		PluginErrorLog.warn(ErrorSource.PIPER, "Piper executable is missing or can't be run, Piper was not started",
+			"Piper path: " + piperPath);
 	}
 
 	public void startPiperForModel(ModelRepository.ModelLocal modelLocal) throws IOException {
@@ -458,7 +495,10 @@ public class TextToSpeech {
 
 		if (elevenLabsEngine == null) {
 			ElevenLabsCache cache = new ElevenLabsCache(elevenLabsCacheDirectory, config);
-			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, dialogGen::get);
+			// a (re)started engine may tell the player about running out of credits again
+			elevenLabsCreditsNotice.reset();
+			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, dialogGen::get,
+				elevenLabsCreditsNotice);
 			triggerOnElevenLabsStart();
 		}
 		elevenLabsVoiceRepository.refresh();
@@ -474,6 +514,8 @@ public class TextToSpeech {
 	}
 
 	public void reloadElevenLabs() {
+		// only called when the API key changes, the new key's account may be out of credits too
+		elevenLabsCreditsNotice.reset();
 		if (elevenLabsVoiceRepository.hasApiKey()) {
 			startElevenLabs();
 		}

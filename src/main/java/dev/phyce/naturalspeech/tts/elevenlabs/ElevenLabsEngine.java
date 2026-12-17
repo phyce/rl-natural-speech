@@ -4,6 +4,9 @@ import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
+import dev.phyce.naturalspeech.errorlog.ErrorSource;
+import dev.phyce.naturalspeech.errorlog.ErrorText;
+import dev.phyce.naturalspeech.errorlog.PluginErrorLog;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
 import dev.phyce.naturalspeech.tts.PlaybackGate;
@@ -50,9 +53,11 @@ public class ElevenLabsEngine {
 	private final ElevenLabsCache cache;
 	private final PlaybackGate playbackGate;
 	private final IntSupplier dialogGenSupplier;
+	private final ElevenLabsCreditsNotice creditsNotice;
 
 	public ElevenLabsEngine(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config, ElevenLabsCache cache,
-							PlaybackGate playbackGate, IntSupplier dialogGenSupplier) {
+							PlaybackGate playbackGate, IntSupplier dialogGenSupplier,
+							ElevenLabsCreditsNotice creditsNotice) {
 		this.httpClient = httpClient.newBuilder()
 			.readTimeout(30, TimeUnit.SECONDS)
 			.build();
@@ -61,6 +66,7 @@ public class ElevenLabsEngine {
 		this.cache = cache;
 		this.playbackGate = playbackGate;
 		this.dialogGenSupplier = dialogGenSupplier;
+		this.creditsNotice = creditsNotice;
 
 		synthesisExecutor = Executors.newSingleThreadExecutor(
 			new ThreadFactoryBuilder().setNameFormat("ElevenLabs synthesis").setDaemon(true).build());
@@ -143,17 +149,37 @@ public class ElevenLabsEngine {
 		try (Response response = call.execute()) {
 			ResponseBody responseBody = response.body();
 			if (!response.isSuccessful() || responseBody == null) {
-				log.warn("ElevenLabs failed to speak with {}, HTTP {}: {}", task.getVoiceID(), response.code(),
-					responseBody == null ? "" : responseBody.string());
+				reportHttpFailure(task, model, response.code(), responseBody == null ? "" : responseBody.string());
 				return null;
 			}
 			return responseBody.bytes();
 		} catch (IOException e) {
-			if (!call.isCanceled()) log.warn("ElevenLabs request failed", e);
+			if (!call.isCanceled()) {
+				PluginErrorLog.error(ErrorSource.ELEVENLABS, "Speech request failed: " + ErrorText.describe(e),
+					requestDetails(task, model), e);
+			}
 			return null;
 		} finally {
 			activeCall.compareAndSet(call, null);
 		}
+	}
+
+	private void reportHttpFailure(SpeechTask task, String model, int code, String body) {
+		String reason = ElevenLabsErrors.reason(gson, body);
+		String details = requestDetails(task, model);
+		if (!body.isBlank()) details += "\nResponse: " + ErrorText.truncate(body.trim(), ElevenLabsErrors.MAX_BODY_LENGTH);
+
+		PluginErrorLog.error(ErrorSource.ELEVENLABS,
+			"Speech request failed: HTTP " + code + (reason == null ? "" : ": " + reason), details);
+
+		if (ElevenLabsErrors.isOutOfCredits(gson, code, body)) creditsNotice.show();
+	}
+
+	// Never include the API key, request headers or the spoken text here.
+	private static String requestDetails(SpeechTask task, String model) {
+		return "Voice ID: " + task.getVoiceID().getId()
+			+ "\nModel: " + model
+			+ "\nText length: " + task.getText().length() + " characters";
 	}
 
 	private void startPlayback(String queueName, AudioQueue audioQueue) {

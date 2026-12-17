@@ -10,6 +10,9 @@ import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.Gender;
+import dev.phyce.naturalspeech.errorlog.ErrorSource;
+import dev.phyce.naturalspeech.errorlog.ErrorText;
+import dev.phyce.naturalspeech.errorlog.PluginErrorLog;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -110,7 +113,7 @@ public class ElevenLabsVoiceRepository {
 		httpClient.newCall(request).enqueue(new Callback() {
 			@Override
 			public void onFailure(Call call, IOException e) {
-				log.warn("Failed to load ElevenLabs voices", e);
+				PluginErrorLog.error(ErrorSource.ELEVENLABS, "Could not load voices: " + ErrorText.describe(e), null, e);
 				finish(generation, List.of(), "Could not reach ElevenLabs");
 			}
 
@@ -119,7 +122,7 @@ public class ElevenLabsVoiceRepository {
 				try (response) {
 					ResponseBody body = response.body();
 					if (!response.isSuccessful() || body == null) {
-						log.warn("Failed to load ElevenLabs voices, HTTP {}", response.code());
+						reportHttpFailure(response.code(), body);
 						finish(generation, List.of(), describe(response.code()));
 						return;
 					}
@@ -136,11 +139,27 @@ public class ElevenLabsVoiceRepository {
 						finish(generation, collected, null);
 					}
 				} catch (JsonParseException e) {
-					log.warn("Failed to read ElevenLabs voices", e);
+					PluginErrorLog.error(ErrorSource.ELEVENLABS, "Could not read the voice list from ElevenLabs", null, e);
 					finish(generation, List.of(), "Unexpected response from ElevenLabs");
 				}
 			}
 		});
+	}
+
+	private void reportHttpFailure(int code, @CheckForNull ResponseBody body) {
+		String errorBody = "";
+		if (body != null) {
+			try {
+				errorBody = body.string();
+			} catch (IOException ignored) {
+				// report the status code alone
+			}
+		}
+
+		String reason = ElevenLabsErrors.reason(gson, errorBody);
+		PluginErrorLog.error(ErrorSource.ELEVENLABS,
+			"Could not load voices: HTTP " + code + (reason == null ? "" : ": " + reason),
+			errorBody.isBlank() ? null : "Response: " + ErrorText.truncate(errorBody.trim(), ElevenLabsErrors.MAX_BODY_LENGTH));
 	}
 
 	private synchronized void finish(int generation, List<ElevenLabsVoice> fetched, @CheckForNull String fetchError) {

@@ -1,5 +1,7 @@
 package dev.phyce.naturalspeech.tts.piper;
 
+import dev.phyce.naturalspeech.errorlog.ErrorSource;
+import dev.phyce.naturalspeech.errorlog.PluginErrorLog;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
 import dev.phyce.naturalspeech.tts.ModelRepository;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.IntSupplier;
+import javax.annotation.CheckForNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Value;
@@ -93,6 +96,8 @@ public class Piper {
 			process.onExit().thenAccept(p -> {
 				triggerOnPiperProcessExit(p);
 			});
+			// off the process reaper thread, the report waits briefly for Piper's last output
+			process.onExit().thenAcceptAsync(p -> reportUnexpectedExit(p, null));
 			processMap.put(process.getPid(), process);
 		}
 	}
@@ -124,6 +129,7 @@ public class Piper {
 
 				if (!process.isAlive()) {
 					iter.remove();
+					reportUnexpectedExit(process, null);
 					triggerOnPiperProcessCrash(process);
 					continue;
 				}
@@ -136,7 +142,9 @@ public class Piper {
 						triggerOnPiperProcessDone(process);
 					} catch (IOException | InterruptedException e) {
 						// PiperProcess exited unexpectedly, remove the process
-						log.error("{} had an unexpected exited, either crashed or terminated by user.", process);
+						if (!reportUnexpectedExit(process, e)) {
+							log.debug("{} was stopped while generating audio.", process);
+						}
 						triggerOnPiperProcessCrash(process);
 
 						process.stop();
@@ -162,6 +170,23 @@ public class Piper {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Adds a Piper crash to the error log, unless the process was stopped on purpose or was already reported.
+	 *
+	 * @return false if the process was stopped on purpose.
+	 */
+	private boolean reportUnexpectedExit(PiperProcess process, @CheckForNull Throwable cause) {
+		if (process.isStopRequested()) return false;
+		if (process.claimFailureReport()) {
+			String what = process.isAlive()
+				? "failed while generating speech"
+				: "stopped unexpectedly (" + process.describeExitCode() + ")";
+			PluginErrorLog.error(ErrorSource.PIPER, "Piper process for " + modelLocal.getModelName() + " " + what,
+				process.describeFailure(), cause);
+		}
+		return true;
 	}
 
 	public void processAudioQueue() {
