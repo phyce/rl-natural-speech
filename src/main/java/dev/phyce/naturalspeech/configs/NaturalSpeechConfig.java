@@ -55,6 +55,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String PLAYER_OVERHEAD = "playerOverhead";
+		public static final String MUTE_RANDOM_EVENTS = "muteRandomEvents";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -325,16 +327,16 @@ public interface NaturalSpeechConfig extends Config {
 		return true;
 	}
 
-	//	@ConfigItem(
-	//		keyName="playerOverhead",
-	//		name="Player overhead dialog",
-	//		description="Enable text-to-speech to overhead text that is not a message.",
-	//		section=ttsOptionsSection,
-	//		position=8
-	//	)
-	//	default boolean playerOverheadEnabled() {
-	//		return true;
-	//	}
+	@ConfigItem(
+		keyName=ConfigKeys.PLAYER_OVERHEAD,
+		name="Player overhead text",
+		description="Enable text-to-speech to player overhead text that is not a chat message, like special attack shouts.",
+		section=ttsOptionsSection,
+		position=8
+	)
+	default boolean playerOverheadEnabled() {
+		return false;
+	}
 
 	@ConfigItem(
 		keyName=ConfigKeys.NPC_OVERHEAD,
@@ -501,6 +503,18 @@ public interface NaturalSpeechConfig extends Config {
 	)
 	default int muteCrowds() {
 		return 0;
+	}
+
+	@ConfigItem(
+		position=8,
+		keyName=ConfigKeys.MUTE_RANDOM_EVENTS,
+		name="Random event overheads",
+		description="Do not generate text-to-speech for the overhead text of random event NPCs, like the Genie or the Drunken Dwarf." +
+			" Their dialog still plays when you talk to them.",
+		section=muteOptionsSection
+	)
+	default boolean muteRandomEvents() {
+		return false;
 	}
 
 	//</editor-fold>
