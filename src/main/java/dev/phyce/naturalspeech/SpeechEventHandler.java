@@ -288,7 +288,7 @@ public class SpeechEventHandler {
 		int tick = client.getTickCount();
 
 		if (!playerOverheadText.offer(username, overheadText)) return;
-		// Public chat sets overhead text too, wait for the tick's chat messages before deciding
+		// Public chat sets overhead text too, wait for this client tick's chat messages before deciding
 		clientThread.invokeAtTickEnd(() -> {
 			String text = playerOverheadText.take(username, tick);
 			if (text != null) speakPlayerOverhead(player, username, text);

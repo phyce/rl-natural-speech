@@ -10,10 +10,12 @@ import net.runelite.api.ChatMessageType;
  * Tells player overhead text that is a chat message apart from overhead text that isn't.
  * <p>
  * Public chat also sets the speaker's overhead text, so every public message arrives a second time as an
- * OverheadTextChanged. Both arrive in the same tick, but the order isn't guaranteed, and plugins such as
- * Chat Filter or Emojis may rewrite the overhead text once more. So overhead changes are collected per player
- * and decided at the end of the tick: if the player sent public chat around that tick, the overhead text is chat
- * and is skipped (chat is spoken, or muted, by the chat message itself).
+ * OverheadTextChanged. The client sets both while reading the same player update, but the order between the two
+ * events isn't guaranteed, and plugins such as Chat Filter or Emojis may rewrite the overhead text once more.
+ * So overhead changes are collected per player and decided at the end of the client tick (invokeAtTickEnd):
+ * if the player sent public chat within a game tick of it, the overhead text is chat and is skipped (chat is
+ * spoken, or muted, by the chat message itself). Either order works as long as both events arrive in the same
+ * client tick; a chat message that arrived earlier is caught by the game tick window.
  * <p>
  * Client thread only.
  */
