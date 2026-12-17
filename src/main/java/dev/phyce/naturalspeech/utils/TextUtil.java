@@ -26,7 +26,10 @@ public final class TextUtil {
 					continue;
 				}
 
-				if (token.matches(".*[,-;/]$") && currentFragment.length() > softLimit) {
+				// soft break only in the first fragment, so speech starts sooner; later fragments are
+				// generated while it plays, so they only break at sentence ends or the hard limit.
+				// the hyphen is escaped: an unescaped ",-;" is a range that also matches digits, "." and ":"
+				if (fragments.isEmpty() && token.matches(".*[,\\-;/]$") && currentFragment.length() > softLimit) {
 					fragments.add(currentFragment.toString().trim());
 					currentFragment.setLength(0);
 					continue;
@@ -37,6 +40,8 @@ public final class TextUtil {
 				if (lastBreakPoint > 0) {
 					fragments.add(currentFragment.substring(0, lastBreakPoint).trim());
 					currentFragment = new StringBuilder(currentFragment.substring(lastBreakPoint).trim());
+					// keep a space between the carried-over words and this token
+					if (currentFragment.length() > 0) currentFragment.append(" ");
 				}
 				else {
 					fragments.add(currentFragment.toString().trim());
@@ -53,14 +58,20 @@ public final class TextUtil {
 		return fragments;
 	}
 
+	private static final String BREAK_MARKS = ",-;/.!?";
+
+	// breaks only between words: after the last word ending in a clause or sentence mark past the soft limit,
+	// otherwise after the last word. Marks inside a word ("2.5m", "1,000") are never break points.
 	private static int findLastBreakPoint(String fragment, int softLimit, int hardLimit) {
 		int lastSpace = -1;
+		int lastMark = -1;
 
-		for (int i = 0; i < fragment.length(); i++) {
-			if (fragment.charAt(i) == ' ' || fragment.charAt(i) == ',') {lastSpace = i + 1;}
-			else if (fragment.charAt(i) == '.' || fragment.charAt(i) == '!' || fragment.charAt(i) == '?') return i + 1;
+		for (int i = 1; i < fragment.length(); i++) {
+			if (fragment.charAt(i) != ' ') continue;
+			lastSpace = i + 1;
+			if (i > softLimit && BREAK_MARKS.indexOf(fragment.charAt(i - 1)) >= 0) lastMark = i + 1;
 		}
-		return lastSpace;
+		return lastMark > 0 ? lastMark : lastSpace;
 	}
 
 	private static final String VALID_MATCH_TAILS = " ,.!?;:";
