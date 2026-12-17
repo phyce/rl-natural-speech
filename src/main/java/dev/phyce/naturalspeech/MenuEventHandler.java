@@ -46,6 +46,7 @@ public class MenuEventHandler {
 	private final Provider<VoicePickerChatbox> voicePickerChatboxProvider;
 	private final VoiceManager voiceManager;
 	private final MuteManager muteManager;
+	private final MuteMessageMenu muteMessageMenu;
 
 	private final int muteIconId;
 	private final int unmuteIconId;
@@ -60,7 +61,7 @@ public class MenuEventHandler {
 	public MenuEventHandler(Client client, ChatIconManager chatIconManager, NaturalSpeechConfig config,
 							TextToSpeech textToSpeech,
 							Provider<VoicePickerChatbox> voicePickerChatboxProvider,
-							VoiceManager voiceManager, MuteManager muteManager) {
+							VoiceManager voiceManager, MuteManager muteManager, MuteMessageMenu muteMessageMenu) {
 		this.client = client;
 		this.chatIconManager = chatIconManager;
 		this.config = config;
@@ -68,6 +69,7 @@ public class MenuEventHandler {
 		this.voicePickerChatboxProvider = voicePickerChatboxProvider;
 		this.voiceManager = voiceManager;
 		this.muteManager = muteManager;
+		this.muteMessageMenu = muteMessageMenu;
 
 		muteIconId =
 			chatIconManager.registerChatIcon(ImageUtil.loadImageResource(NaturalSpeechPlugin.class, "mute.png"));
@@ -106,6 +108,8 @@ public class MenuEventHandler {
 				drawOptions(entry, 1);
 			}
 		}
+
+		muteMessageMenu.addMenuEntry();
 	}
 
 	private VoiceSource displaySource(SpeechType speechType) {

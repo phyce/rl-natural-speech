@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
+import javax.annotation.CheckForNull;
 import lombok.extern.slf4j.Slf4j;
 
 // Natural Speech's own word lists. Unlike ChatFilterPluglet, they don't need RuneLite's Chat Filter plugin,
@@ -21,6 +22,9 @@ import lombok.extern.slf4j.Slf4j;
 public class MessageFilter {
 
 	private static final String WORD_CHAR = "[\\p{L}\\p{N}]";
+	// 5, 1,234 and 2.5 each become a single * in a "Mute message" entry
+	private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)*");
+	private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
 	private final NaturalSpeechConfig config;
 
@@ -42,6 +46,34 @@ public class MessageFilter {
 		if (!config.onlyListedSystemMessages()) return true;
 		listedSystemMessages = listedSystemMessages.withSource(config.listedSystemMessages());
 		return listedSystemMessages.matches(text);
+	}
+
+	/**
+	 * The muted words entry that mutes this message: its text on one line without tags, with every number replaced by
+	 * * so it keeps matching when the numbers change, e.g. "Your Mining level is now 50." becomes
+	 * "Your Mining level is now *.".
+	 *
+	 * @return null if only numbers and symbols would be left
+	 */
+	@CheckForNull
+	public static String mutedEntryFor(String message) {
+		String entry = NUMBER.matcher(oneLine(message)).replaceAll("*");
+		for (int i = 0; i < entry.length(); i++) {
+			if (Character.isLetter(entry.charAt(i))) return entry;
+		}
+		return null;
+	}
+
+	/**
+	 * Message text as the lists match it, with runs of whitespace collapsed to one space.
+	 */
+	public static String oneLine(String text) {
+		return WHITESPACE.matcher(plainText(text)).replaceAll(" ").trim();
+	}
+
+	// dialog widget text has <br> line breaks, which must still separate words
+	private static String plainText(String text) {
+		return TextUtil.stripChatTags(text.replace("<br>", " ")).replace('\u00A0', ' ');
 	}
 
 	static Pattern compileEntry(String entry) {
@@ -115,8 +147,7 @@ public class MessageFilter {
 
 		boolean matches(String text) {
 			if (text == null || patterns.isEmpty()) return false;
-			// dialog widget text has <br> line breaks, which must still separate words
-			String normalized = TextUtil.stripChatTags(text.replace("<br>", " ")).replace('\u00A0', ' ');
+			String normalized = plainText(text);
 			for (Pattern pattern : patterns) {
 				if (pattern.matcher(normalized).find()) return true;
 			}
