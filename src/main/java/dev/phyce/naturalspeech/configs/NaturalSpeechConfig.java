@@ -69,7 +69,7 @@ public interface NaturalSpeechConfig extends Config {
 
 	@ConfigSection(
 		name="Voice overrides",
-		description="Choose the voice for each group of speakers",
+		description="Specify voices for channels and types of messages",
 		position=1
 	)
 	String voiceOverridesSection = "voiceOverridesSection";
@@ -124,7 +124,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=5,
 		keyName=ConfigKeys.CLAN_CHAT_VOICE,
 		name="Clan chat voice",
-		description="Choose one voice for all clan chat, example: libritts:0",
+		description="Choose one of the voices for all clan chat, example: libritts:0",
 		section=voiceOverridesSection
 	)
 	default String clanChatVoice() {
@@ -135,7 +135,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=6,
 		keyName=ConfigKeys.FRIENDS_CHAT_VOICE,
 		name="Friends chat voice",
-		description="Choose one voice for all friends chat, example: libritts:0",
+		description="Choose one of the voices for all friends chat, example: libritts:0",
 		section=voiceOverridesSection
 	)
 	default String friendsChatVoice() {
