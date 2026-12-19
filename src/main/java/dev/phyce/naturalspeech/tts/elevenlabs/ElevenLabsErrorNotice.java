@@ -37,9 +37,10 @@ public class ElevenLabsErrorNotice {
 			   @CheckForNull String details) {
 		failure = redact(failure);
 		log.error(details == null ? failure : failure + "\n" + redact(details));
-		if (reasonKey == null || !shownReasons.add(reasonKey)) return;
-
+		if (reasonKey == null) return;
 		String chatText = playerMessage == null ? failure : playerMessage;
+		if (!shownReasons.add(playerMessage == null ? reasonKey : playerMessage)) return;
+
 		chatMessageManager.queue(QueuedMessage.builder()
 			.type(ChatMessageType.CONSOLE)
 			.runeLiteFormattedMessage(new ChatMessageBuilder()
