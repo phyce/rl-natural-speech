@@ -11,13 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.CheckForNull;
 
-/**
- * Pulls the human readable reason out of an ElevenLabs error response.
- *
- * <p>ElevenLabs usually answers with {@code {"detail": {"status": "...", "message": "..."}}}, but {@code detail} can
- * also be a plain string, or a list of validation errors ({@code [{"loc": [...], "msg": "..."}]}). Anything that
- * isn't JSON (proxy pages, empty bodies) falls back to the raw body, shortened.
- */
 final class ElevenLabsErrors {
 	private static final int MAX_REASON_LENGTH = 200;
 	static final int MAX_BODY_LENGTH = 1000;
@@ -25,12 +18,6 @@ final class ElevenLabsErrors {
 
 	private ElevenLabsErrors() {}
 
-	/**
-	 * Whether ElevenLabs refused the request because the account is out of credits. Seen as
-	 * {@code {"detail": {"status": "quota_exceeded", ...}}} (sent with HTTP 401), and in the current error format as
-	 * HTTP 402 with {@code {"detail": {"type": "payment_required", "code": "insufficient_credits", ...}}}.
-	 * Other 401s (a bad API key) and 429s (rate limits, busy servers) are not credit problems.
-	 */
 	static boolean isOutOfCredits(Gson gson, int httpCode, @CheckForNull String body) {
 		if (httpCode == HTTP_PAYMENT_REQUIRED) return true;
 		if (body == null || body.isBlank()) return false;
@@ -60,9 +47,6 @@ final class ElevenLabsErrors {
 		return "quota_exceeded".equalsIgnoreCase(code) || "insufficient_credits".equalsIgnoreCase(code);
 	}
 
-	/**
-	 * @return the error reason, or null if the body is empty.
-	 */
 	@CheckForNull
 	static String reason(Gson gson, @CheckForNull String body) {
 		if (body == null || body.isBlank()) return null;
@@ -71,7 +55,6 @@ final class ElevenLabsErrors {
 		try {
 			reason = fromJson(gson.fromJson(body, JsonElement.class));
 		} catch (RuntimeException ignored) {
-			// not JSON, use the raw body
 		}
 
 		return oneLine(reason == null || reason.isBlank() ? body : reason, MAX_REASON_LENGTH);
@@ -126,10 +109,10 @@ final class ElevenLabsErrors {
 	}
 
 	@CheckForNull
-	private static String location(@CheckForNull JsonElement loc) {
-		if (loc == null || !loc.isJsonArray()) return null;
+	private static String location(@CheckForNull JsonElement locationElement) {
+		if (locationElement == null || !locationElement.isJsonArray()) return null;
 		List<String> path = new ArrayList<>();
-		for (JsonElement part : loc.getAsJsonArray()) {
+		for (JsonElement part : locationElement.getAsJsonArray()) {
 			if (part.isJsonPrimitive()) path.add(part.getAsString());
 		}
 		return path.isEmpty() ? null : String.join(".", path);
@@ -141,16 +124,11 @@ final class ElevenLabsErrors {
 		return element != null && element.isJsonPrimitive() ? element.getAsString() : null;
 	}
 
-	/** E.g. "ElevenLabs couldn't speak a line (HTTP 400): reason", without the reason if the body is empty. */
 	static String httpFailure(Gson gson, String failed, int httpCode, @CheckForNull String body) {
 		String reason = reason(gson, body);
 		return failed + " (HTTP " + httpCode + ")" + (reason == null ? "" : ": " + reason);
 	}
 
-	/**
-	 * Identifies why a request failed, so its chat line is shown once: the HTTP status plus {@code detail.code} or
-	 * {@code detail.status}, e.g. "401 invalid_api_key". Not the message, it can hold per-request values.
-	 */
 	static String reasonKey(Gson gson, int httpCode, @CheckForNull String body) {
 		String code = null;
 		try {
@@ -161,19 +139,16 @@ final class ElevenLabsErrors {
 				if (code == null) code = string(detail.getAsJsonObject(), "status");
 			}
 		} catch (RuntimeException ignored) {
-			// not a JSON object, the status alone
 		}
 		return code == null ? String.valueOf(httpCode) : httpCode + " " + code;
 	}
 
-	/** A short reason for a failed connection, e.g. "could not resolve api.elevenlabs.io (are you offline?)". */
 	static String describe(IOException e) {
 		if (e instanceof UnknownHostException) return "could not resolve " + e.getMessage() + " (are you offline?)";
 		if (e instanceof SocketTimeoutException) return "timed out";
 		return e.getMessage() == null || e.getMessage().isBlank() ? e.getClass().getSimpleName() : e.getMessage();
 	}
 
-	/** Squashes whitespace and line breaks into single spaces and caps the length. */
 	static String oneLine(String text, int maxLength) {
 		text = text.replaceAll("\\s+", " ").trim();
 		return text.length() <= maxLength ? text : text.substring(0, maxLength - 3) + "...";

@@ -151,10 +151,8 @@ public class ElevenLabsVoiceRepository {
 		String errorBody = "";
 		if (body != null) {
 			try {
-				// before anything is shortened, so a cut can't leave part of the API key behind
 				errorBody = errorNotice.redact(body.string());
 			} catch (IOException ignored) {
-				// report the status code alone
 			}
 		}
 

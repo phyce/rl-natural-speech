@@ -165,21 +165,18 @@ public class ElevenLabsEngine {
 	}
 
 	private void reportHttpFailure(SpeechTask task, String model, int code, String body) {
-		// before anything is shortened, so a cut can't leave part of the API key behind
 		body = errorNotice.redact(body);
 		String details = requestDetails(task, model);
 		if (!body.isBlank()) {
 			details += "\nResponse: " + ElevenLabsErrors.oneLine(body, ElevenLabsErrors.MAX_BODY_LENGTH);
 		}
 
-		// running out of credits has its own chat line, shown once
 		boolean outOfCredits = ElevenLabsErrors.isOutOfCredits(gson, code, body);
 		errorNotice.error(outOfCredits ? null : "speak " + ElevenLabsErrors.reasonKey(gson, code, body),
 			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't speak a line", code, body), details);
 		if (outOfCredits) creditsNotice.show();
 	}
 
-	// Never include the API key, request headers or the spoken text here.
 	private static String requestDetails(SpeechTask task, String model) {
 		return "Voice ID: " + task.getVoiceID().getId()
 			+ "\nModel: " + model

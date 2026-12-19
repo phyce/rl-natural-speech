@@ -466,7 +466,6 @@ public class TextToSpeech {
 
 		if (elevenLabsEngine == null) {
 			ElevenLabsCache cache = new ElevenLabsCache(elevenLabsCacheDirectory, config);
-			// a (re)started engine may show its chat notices again
 			elevenLabsCreditsNotice.reset();
 			elevenLabsErrorNotice.reset();
 			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, dialogGen::get,
@@ -486,7 +485,6 @@ public class TextToSpeech {
 	}
 
 	public void reloadElevenLabs() {
-		// only called when the API key changes, the new key gets its own chat notices
 		elevenLabsCreditsNotice.reset();
 		elevenLabsErrorNotice.reset();
 		if (elevenLabsVoiceRepository.hasApiKey()) {

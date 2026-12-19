@@ -13,11 +13,6 @@ import net.runelite.client.chat.ChatMessageBuilder;
 import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
 
-/**
- * Tells the player in the chatbox why ElevenLabs failed, once per reason, and writes every failure to the client log.
- * A reason can show again after {@link #reset()} (ElevenLabs restarted or the API key changed). The configured API key
- * is removed from everything shown or logged.
- */
 @Slf4j
 @Singleton
 public class ElevenLabsErrorNotice {
@@ -34,16 +29,11 @@ public class ElevenLabsErrorNotice {
 		this.config = config;
 	}
 
-	/**
-	 * Logs the failure and its details, and shows the failure in the chatbox unless its reason key was shown since the
-	 * last {@link #reset()}. A null key only logs. Safe to call from any thread.
-	 */
 	void error(@CheckForNull String reasonKey, String failure, @CheckForNull String details) {
 		failure = redact(failure);
 		log.error(details == null ? failure : failure + "\n" + redact(details));
 		if (reasonKey == null || !shownReasons.add(reasonKey)) return;
 
-		// CONSOLE, not GAMEMESSAGE: the plugin never speaks console lines, so the notice isn't sent to ElevenLabs.
 		chatMessageManager.queue(QueuedMessage.builder()
 			.type(ChatMessageType.CONSOLE)
 			.runeLiteFormattedMessage(new ChatMessageBuilder()
@@ -57,7 +47,6 @@ public class ElevenLabsErrorNotice {
 		shownReasons.clear();
 	}
 
-	/** Removes the configured API key. Run it before shortening a text, so no part of the key is left. */
 	String redact(String text) {
 		String apiKey = config.elevenLabsApiKey();
 		apiKey = apiKey == null ? "" : apiKey.trim();
