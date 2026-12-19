@@ -534,7 +534,8 @@ public class SpeechEventHandler {
 		if (message.getType() == ChatMessageType.CLAN_GUEST_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GIM_CHAT) return false;
 		//noinspection RedundantIfStatement
-		if (getLevel(message.getName()) < config.muteLevelThreshold()) return true;
+		int level = getLevel(message.getName());
+		if (level != 0 && level < config.muteLevelThreshold()) return true;
 
 
 		return false;
