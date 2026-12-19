@@ -8,7 +8,6 @@ import dev.phyce.naturalspeech.tts.VoiceID;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class Piper {
 	@Getter
-	private final Map<Long, PiperProcess> processMap = new HashMap<>();
+	private final Map<Long, PiperProcess> processMap = new ConcurrentHashMap<>();
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final ConcurrentLinkedQueue<PiperTask> piperTaskQueue = new ConcurrentLinkedQueue<>();
@@ -117,10 +116,9 @@ public class Piper {
 			}
 
 			// using iterator to loop, so if an invalid PiperProcess is found we can remove.
-			Iterator<Long> iter = processMap.keySet().iterator();
+			Iterator<Map.Entry<Long, PiperProcess>> iter = processMap.entrySet().iterator();
 			while (iter.hasNext()) {
-				long pid = iter.next();
-				PiperProcess process = processMap.get(pid);
+				PiperProcess process = iter.next().getValue();
 
 				if (!process.isAlive()) {
 					iter.remove();
