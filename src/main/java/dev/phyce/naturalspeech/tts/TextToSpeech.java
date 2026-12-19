@@ -209,6 +209,26 @@ public class TextToSpeech {
 		return total;
 	}
 
+	public int pendingAudioCount(String audioQueueName) {
+		int total = 0;
+		for (Piper piper : pipers.values()) {
+			total += piper.pendingAudioCount(audioQueueName);
+		}
+		ElevenLabsEngine engine = elevenLabsEngine;
+		if (engine != null) {
+			total += engine.pendingAudioCount(audioQueueName);
+		}
+		return total;
+	}
+
+	public boolean isAudioQueuePlaying(String audioQueueName) {
+		for (Piper piper : pipers.values()) {
+			if (piper.isPlaying(audioQueueName)) return true;
+		}
+		ElevenLabsEngine engine = elevenLabsEngine;
+		return engine != null && engine.isPlaying(audioQueueName);
+	}
+
 	public String expandShortenedPhrases(String text) {
 		return TextUtil.expandShortenedPhrases(text, shortenedPhrases);
 	}

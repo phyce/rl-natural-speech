@@ -19,6 +19,7 @@ import dev.phyce.naturalspeech.tts.VoiceSource;
 import dev.phyce.naturalspeech.utils.TextUtil;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
@@ -96,9 +97,15 @@ public class SpeechEventHandler {
 				log.debug("Twitch voice {} used for {}. ", voiceId, username);
 			}
 			else if (isChatInnerVoice(message)) {
-				username = MagicUsernames.LOCAL_USER;
 				distance = 0;
-				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
+				if (config.narrateExamine() && speechTypeFor(message) == SpeechType.EXAMINE) {
+					username = MagicUsernames.NARRATOR;
+					voiceId = voiceManager.getNarratorVoiceID();
+				}
+				else {
+					username = MagicUsernames.LOCAL_USER;
+					voiceId = voiceManager.getVoiceIDFromUsername(username, source);
+				}
 				text = textToSpeech.expandShortenedPhrases(text);
 				text = TextUtil.renderLargeNumbers(text);
 
@@ -218,6 +225,31 @@ public class SpeechEventHandler {
 				voiceManager.rememberHeardNpc(npcCompId, npcName, voiceID);
 				textToSpeech.speak(voiceID, text, 0, MagicUsernames.DIALOG);
 			});
+		} else if (MESSAGE_BOX_TEXTS.containsKey(event.getGroupId())) {
+			if (!config.npcDialogEnabled()) return;
+			int textComponent = MESSAGE_BOX_TEXTS.get(event.getGroupId());
+			clientThread.invokeAtTickEnd(() -> {
+				if (config.cutOffDialogOnSkip()) {
+					textToSpeech.silenceQueue(MagicUsernames.DIALOG);
+				}
+				Widget textWidget = client.getWidget(textComponent);
+				if (textWidget == null || textWidget.isHidden() || textWidget.getText() == null) return;
+
+				String text = Text.sanitizeMultilineText(textWidget.getText());
+				if (text.isBlank()) return;
+				if (config.dialogTextReplacementsEnabled()) {
+					text = textToSpeech.expandShortenedPhrases(text);
+				}
+
+				VoiceID voiceID;
+				try {
+					voiceID = voiceManager.getNarratorVoiceID();
+				} catch (VoiceSelectionOutOfOption e) {
+					log.debug("Voice Selection ran out of options for a message box. No suitable active voice found.");
+					return;
+				}
+				textToSpeech.speak(voiceID, text, 0, MagicUsernames.DIALOG);
+			});
 		}
 	}
 
@@ -225,10 +257,16 @@ public class SpeechEventHandler {
 	private void onWidgetClosed(WidgetClosed event) {
 		if (!config.cutOffDialogOnSkip()) return;
 		int group = event.getGroupId();
-		if (group == InterfaceID.DIALOG_NPC || group == InterfaceID.DIALOG_PLAYER) {
+		if (group == InterfaceID.DIALOG_NPC || group == InterfaceID.DIALOG_PLAYER || MESSAGE_BOX_TEXTS.containsKey(group)) {
 			textToSpeech.silenceQueue(MagicUsernames.DIALOG);
 		}
 	}
+
+	private static final Map<Integer, Integer> MESSAGE_BOX_TEXTS = Map.of(
+		net.runelite.api.gameval.InterfaceID.MESSAGEBOX, net.runelite.api.gameval.InterfaceID.Messagebox.TEXT,
+		net.runelite.api.gameval.InterfaceID.OBJECTBOX, net.runelite.api.gameval.InterfaceID.Objectbox.TEXT,
+		net.runelite.api.gameval.InterfaceID.OBJECTBOX_DOUBLE, net.runelite.api.gameval.InterfaceID.ObjectboxDouble.TEXT
+	);
 
 	@Subscribe(priority=-1)
 	private void onOverheadTextChanged(OverheadTextChanged event) {

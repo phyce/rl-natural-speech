@@ -6,6 +6,8 @@ public final class MagicUsernames {
 	public static final String LOCAL_USER = "&localuser";
 	public static final String DIALOG = "&dialog";
 	public static final String TWITCH = "&twitch";
+	public static final String NARRATOR = "&narrator";
+	public static final String BOOK = "&book";
 	public static final String VOICE_EXPLORER = "&VoiceExplorer";
 
 	public static boolean isMagicUsername(String username) {

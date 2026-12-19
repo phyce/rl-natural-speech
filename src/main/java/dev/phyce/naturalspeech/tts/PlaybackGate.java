@@ -8,7 +8,7 @@ import java.util.function.IntSupplier;
 public class PlaybackGate {
 
 	private static final Hold PASSTHROUGH = () -> {};
-	private static final Set<String> UNQUEUED = Set.of(MagicUsernames.DIALOG, MagicUsernames.VOICE_EXPLORER);
+	private static final Set<String> UNQUEUED = Set.of(MagicUsernames.DIALOG, MagicUsernames.VOICE_EXPLORER, MagicUsernames.BOOK);
 
 	private final ReentrantLock lock = new ReentrantLock(true);
 	private final BooleanSupplier enabled;
