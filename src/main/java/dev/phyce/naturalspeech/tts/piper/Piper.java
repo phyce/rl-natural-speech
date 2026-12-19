@@ -22,7 +22,6 @@ import lombok.extern.slf4j.Slf4j;
 // Renamed from TTSModel
 @Slf4j
 public class Piper {
-	// changed by the task thread (crashed processes) while the client thread reads it, so it must be concurrent
 	@Getter
 	private final Map<Long, PiperProcess> processMap = new ConcurrentHashMap<>();
 	@Getter

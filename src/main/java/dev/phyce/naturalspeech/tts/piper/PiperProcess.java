@@ -25,7 +25,6 @@ public class PiperProcess {
 	@Getter
 	private final AtomicBoolean piperLocked;
 	private final ByteArrayOutputStream streamCapture = new ByteArrayOutputStream();
-	// set when Piper reports a finished request, guarded by streamCapture, so generateAudio can't miss the wake-up
 	private boolean audioDone = false;
 	private final Path modelPath;
 	private final Process process;
