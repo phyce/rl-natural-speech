@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
+import javax.annotation.CheckForNull;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -109,8 +110,16 @@ public class SpeechEventHandler {
 				if (config.friendsVolumeBoost() > 0 && PluginHelper.isFriend(username)) {
 					volumeBoost = config.friendsVolumeBoost();
 				}
-				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
-				voiceManager.rememberHeardPlayer(username, voiceId);
+				String channelUsername = chatChannelUsername(message.getType());
+				VoiceID channelVoice = channelUsername == null ? null : voiceManager.findActiveConfiguredVoice(channelUsername);
+				if (channelVoice != null) {
+					username = channelUsername;
+					voiceId = channelVoice;
+				}
+				else {
+					voiceId = voiceManager.getVoiceIDFromUsername(username, source);
+					voiceManager.rememberHeardPlayer(username, voiceId);
+				}
 				text = textToSpeech.expandShortenedPhrases(text);
 				text = TextUtil.renderLargeNumbers(text);
 
@@ -332,6 +341,18 @@ public class SpeechEventHandler {
 				return true;
 			default:
 				return false;
+		}
+	}
+
+	@CheckForNull
+	private static String chatChannelUsername(ChatMessageType messageType) {
+		switch (messageType) {
+			case CLAN_CHAT:
+				return MagicUsernames.CLAN_CHAT;
+			case FRIENDSCHAT:
+				return MagicUsernames.FRIENDS_CHAT;
+			default:
+				return null;
 		}
 	}
 
