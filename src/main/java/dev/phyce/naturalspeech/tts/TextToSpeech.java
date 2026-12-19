@@ -344,7 +344,6 @@ public class TextToSpeech {
 			modelConfig.getModelProcessCount(modelLocal.getModelName()),
 			dialogGen::get,
 			playbackGate,
-			// read at launch only, a speed change applies the next time Piper is started
 			SpeechSpeed.piperLengthScale(gson, modelLocal.getOnnxMetadata(), config.speechSpeed())
 		);
 

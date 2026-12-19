@@ -50,9 +50,6 @@ public class Piper {
 		return new Piper(modelLocal, piperPath, instanceCount, () -> -1, PlaybackGate.disabled(), null);
 	}
 
-	/**
-	 * @param lengthScale Piper's --length_scale for every process of this model, null keeps the model's own pace.
-	 */
 	public static Piper start(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
 		IntSupplier dialogGenSupplier, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
 		return new Piper(modelLocal, piperPath, instanceCount, dialogGenSupplier, playbackGate, lengthScale);

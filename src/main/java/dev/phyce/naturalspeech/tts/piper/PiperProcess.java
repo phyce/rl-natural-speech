@@ -43,7 +43,6 @@ public class PiperProcess {
 			"--output-raw",
 			"--json-input"
 		);
-		// speech speed, only passed when it differs from the voice pack's own pace
 		if (lengthScale != null) {
 			processBuilder.command().add("--length_scale");
 			processBuilder.command().add(Float.toString(lengthScale));

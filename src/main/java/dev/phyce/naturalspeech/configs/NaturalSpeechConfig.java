@@ -219,7 +219,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=14,
 		keyName=ConfigKeys.SPEECH_SPEED,
 		name="Speech speed",
-		description="How fast voices talk, 100% is normal. Piper: applies the next time Piper is started (stop and start it in the Natural Speech panel). ElevenLabs: applies to new lines right away, 70-120% only.",
+		description="How fast voices talk, restart Piper to apply",
 		section=generalSettingsSection
 	)
 	@Units(Units.PERCENT)

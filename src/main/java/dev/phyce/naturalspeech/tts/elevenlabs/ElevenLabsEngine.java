@@ -107,7 +107,6 @@ public class ElevenLabsEngine {
 		String model = task.getVoiceID().getModelName();
 		Float speed = SpeechSpeed.elevenLabsSpeed(config.speechSpeed());
 		String cacheKey = String.join("|", model, OUTPUT_FORMAT, task.getVoiceID().getId(), task.getText());
-		// normal speed keeps the old key, so clips cached before this setting existed are still used
 		if (speed != null) cacheKey = "speed=" + speed + "|" + cacheKey;
 
 		if (config.elevenLabsCacheEnabled()) {
