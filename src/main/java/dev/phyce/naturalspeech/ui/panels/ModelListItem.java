@@ -121,7 +121,8 @@ public class ModelListItem extends JPanel {
 			download.setBorder(new LineBorder(download.getBackground().darker()));
 		}
 		else {
-			download.setBackground(new Color(0x28BE28));
+			download.setBackground(new Color(0x236B23));
+			download.setForeground(Color.WHITE);
 			download.setBorder(new LineBorder(download.getBackground().darker()));
 			download.addActionListener(l -> {
 				download.setText("Downloading");

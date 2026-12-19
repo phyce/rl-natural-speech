@@ -211,13 +211,13 @@ public class MainSettingsPanel extends PluginPanel {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				try {
-					LinkBrowser.browse("https://github.com/phyce/rl-natural-speech/tree/master-1.2");
+					LinkBrowser.browse("https://github.com/phyce/rl-natural-speech#readme");
 				} catch (Exception ex) {
 					log.error("Error opening instruction link.", ex);
 				}
 			}
 		});
-		instructionsLink.setBorder(new EmptyBorder(0, 0, 5, 0));
+		instructionsLink.setBorder(new EmptyBorder(0, 0, 2, 0));
 		mainContentPanel.add(instructionsLink);
 
 		// Discord Link
@@ -234,7 +234,7 @@ public class MainSettingsPanel extends PluginPanel {
 				}
 			}
 		});
-		discordLink.setBorder(new EmptyBorder(0, 0, 5, 0));
+		discordLink.setBorder(new EmptyBorder(3, 0, 5, 0));
 		mainContentPanel.add(discordLink);
 
 	}

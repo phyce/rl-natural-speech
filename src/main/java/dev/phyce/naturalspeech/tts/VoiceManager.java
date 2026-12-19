@@ -342,6 +342,14 @@ public class VoiceManager {
 		throws VoiceSelectionOutOfOption {
 		List<VoiceID> voiceAndFallback = voiceConfig.findUsername(standardized_username);
 
+		if (voiceAndFallback == null) {
+			VoiceID heardVoice = heardPlayers.get(standardized_username);
+			if (heardVoice != null && source.includes(heardVoice) && textToSpeech.isModelActive(heardVoice.getModelName())) {
+				log.debug("Reusing {} already heard for {}.", heardVoice, standardized_username);
+				return heardVoice;
+			}
+		}
+
 		VoiceID result = null;
 		if (voiceAndFallback != null) {
 			result = getFirstActiveVoice(voiceAndFallback);
@@ -368,6 +376,12 @@ public class VoiceManager {
 				standardized_username, result);
 			return result;
 		}
+	}
+
+	@CheckForNull
+	public VoiceID findActiveConfiguredVoice(@NonNull String standardized_username) {
+		List<VoiceID> voiceIDs = voiceConfig.findUsername(standardized_username);
+		return voiceIDs == null ? null : getFirstActiveVoice(voiceIDs);
 	}
 
 	public void setDefaultVoiceIDForUsername(@NonNull String standardized_username, VoiceID voiceID) {
