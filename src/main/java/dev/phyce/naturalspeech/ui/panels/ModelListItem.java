@@ -121,7 +121,6 @@ public class ModelListItem extends JPanel {
 			download.setBorder(new LineBorder(download.getBackground().darker()));
 		}
 		else {
-			// dark green keeps the white label at 4.5:1 or better, also when hovered or pressed
 			download.setBackground(new Color(0x236B23));
 			download.setForeground(Color.WHITE);
 			download.setBorder(new LineBorder(download.getBackground().darker()));
