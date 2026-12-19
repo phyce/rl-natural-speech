@@ -279,7 +279,6 @@ public class SpeechEventHandler {
 			case PUBLICCHAT:
 				return Objects.equals(Text.standardize(message.getName()), getLocalPlayerUsername());
 			case PRIVATECHATOUT:
-			case MODPRIVATECHAT:
 			case ITEM_EXAMINE:
 			case NPC_EXAMINE:
 			case OBJECT_EXAMINE:
@@ -401,7 +400,8 @@ public class SpeechEventHandler {
 
 		if (isTooCrowded()) return true;
 
-		if (message.getType() == ChatMessageType.PUBLICCHAT && isAreaDisabled()) {
+		if ((message.getType() == ChatMessageType.PUBLICCHAT || message.getType() == ChatMessageType.MODCHAT)
+			&& isAreaDisabled()) {
 			log.trace("Muting message. Area is disabled. Message:{}", message.getMessage());
 			return true;
 		}
@@ -529,6 +529,7 @@ public class SpeechEventHandler {
 		if (isNPCChatMessage(message) || isSystemMessage(message)) return false;
 		if (Objects.equals(MagicUsernames.LOCAL_USER, message.getName())) return false;
 		if (message.getType() == ChatMessageType.PRIVATECHAT) return false;
+		if (message.getType() == ChatMessageType.MODPRIVATECHAT) return false;
 		if (message.getType() == ChatMessageType.PRIVATECHATOUT) return false;
 		if (message.getType() == ChatMessageType.CLAN_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GUEST_CHAT) return false;
