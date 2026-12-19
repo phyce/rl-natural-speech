@@ -50,9 +50,12 @@ public class ElevenLabsEngine {
 	private final ElevenLabsCache cache;
 	private final PlaybackGate playbackGate;
 	private final IntSupplier dialogGenSupplier;
+	private final ElevenLabsCreditsNotice creditsNotice;
+	private final ElevenLabsErrorNotice errorNotice;
 
 	public ElevenLabsEngine(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config, ElevenLabsCache cache,
-							PlaybackGate playbackGate, IntSupplier dialogGenSupplier) {
+							PlaybackGate playbackGate, IntSupplier dialogGenSupplier,
+							ElevenLabsCreditsNotice creditsNotice, ElevenLabsErrorNotice errorNotice) {
 		this.httpClient = httpClient.newBuilder()
 			.readTimeout(30, TimeUnit.SECONDS)
 			.build();
@@ -61,6 +64,8 @@ public class ElevenLabsEngine {
 		this.cache = cache;
 		this.playbackGate = playbackGate;
 		this.dialogGenSupplier = dialogGenSupplier;
+		this.creditsNotice = creditsNotice;
+		this.errorNotice = errorNotice;
 
 		synthesisExecutor = Executors.newSingleThreadExecutor(
 			new ThreadFactoryBuilder().setNameFormat("ElevenLabs synthesis").setDaemon(true).build());
@@ -143,17 +148,39 @@ public class ElevenLabsEngine {
 		try (Response response = call.execute()) {
 			ResponseBody responseBody = response.body();
 			if (!response.isSuccessful() || responseBody == null) {
-				log.warn("ElevenLabs failed to speak with {}, HTTP {}: {}", task.getVoiceID(), response.code(),
-					responseBody == null ? "" : responseBody.string());
+				reportHttpFailure(task, model, response.code(), responseBody == null ? "" : responseBody.string());
 				return null;
 			}
 			return responseBody.bytes();
 		} catch (IOException e) {
-			if (!call.isCanceled()) log.warn("ElevenLabs request failed", e);
+			if (!call.isCanceled()) {
+				errorNotice.error("speak " + e.getClass().getName(),
+					"ElevenLabs couldn't speak a line: " + ElevenLabsErrors.describe(e),
+					requestDetails(task, model) + "\n" + e);
+			}
 			return null;
 		} finally {
 			activeCall.compareAndSet(call, null);
 		}
+	}
+
+	private void reportHttpFailure(SpeechTask task, String model, int code, String body) {
+		body = errorNotice.redact(body);
+		String details = requestDetails(task, model);
+		if (!body.isBlank()) {
+			details += "\nResponse: " + ElevenLabsErrors.oneLine(body, ElevenLabsErrors.MAX_BODY_LENGTH);
+		}
+
+		boolean outOfCredits = ElevenLabsErrors.isOutOfCredits(gson, code, body);
+		errorNotice.error(outOfCredits ? null : "speak " + ElevenLabsErrors.reasonKey(gson, code, body),
+			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't speak a line", code, body), details);
+		if (outOfCredits) creditsNotice.show();
+	}
+
+	private static String requestDetails(SpeechTask task, String model) {
+		return "Voice ID: " + task.getVoiceID().getId()
+			+ "\nModel: " + model
+			+ "\nText length: " + task.getText().length() + " characters";
 	}
 
 	private void startPlayback(String queueName, AudioQueue audioQueue) {

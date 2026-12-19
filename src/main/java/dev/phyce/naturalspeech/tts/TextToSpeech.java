@@ -17,7 +17,9 @@ import dev.phyce.naturalspeech.exceptions.PiperNotActiveException;
 import dev.phyce.naturalspeech.helpers.PluginHelper;
 import dev.phyce.naturalspeech.macos.MacUnquarantine;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsCache;
+import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsCreditsNotice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsEngine;
+import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsErrorNotice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoiceRepository;
 import dev.phyce.naturalspeech.tts.piper.Piper;
@@ -53,6 +55,8 @@ public class TextToSpeech {
 	private final ModelRepository modelRepository;
 	private final NaturalSpeechConfig config;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
+	private final ElevenLabsCreditsNotice elevenLabsCreditsNotice;
+	private final ElevenLabsErrorNotice elevenLabsErrorNotice;
 	private final OkHttpClient httpClient;
 	private final Gson gson;
 
@@ -81,6 +85,8 @@ public class TextToSpeech {
 		NaturalSpeechRuntimeConfig runtimeConfig,
 		NaturalSpeechConfig config,
 		ElevenLabsVoiceRepository elevenLabsVoiceRepository,
+		ElevenLabsCreditsNotice elevenLabsCreditsNotice,
+		ElevenLabsErrorNotice elevenLabsErrorNotice,
 		OkHttpClient httpClient,
 		Gson gson) {
 		this.runtimeConfig = runtimeConfig;
@@ -89,6 +95,8 @@ public class TextToSpeech {
 		this.modelRepository = modelRepository;
 		this.config = config;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
+		this.elevenLabsCreditsNotice = elevenLabsCreditsNotice;
+		this.elevenLabsErrorNotice = elevenLabsErrorNotice;
 		this.httpClient = httpClient;
 		this.gson = gson;
 		this.playbackGate = new PlaybackGate(config::sequentialPlaybackEnabled, config::sequentialPlaybackQueueSize);
@@ -458,7 +466,10 @@ public class TextToSpeech {
 
 		if (elevenLabsEngine == null) {
 			ElevenLabsCache cache = new ElevenLabsCache(elevenLabsCacheDirectory, config);
-			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, dialogGen::get);
+			elevenLabsCreditsNotice.reset();
+			elevenLabsErrorNotice.reset();
+			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, dialogGen::get,
+				elevenLabsCreditsNotice, elevenLabsErrorNotice);
 			triggerOnElevenLabsStart();
 		}
 		elevenLabsVoiceRepository.refresh();
@@ -474,6 +485,8 @@ public class TextToSpeech {
 	}
 
 	public void reloadElevenLabs() {
+		elevenLabsCreditsNotice.reset();
+		elevenLabsErrorNotice.reset();
 		if (elevenLabsVoiceRepository.hasApiKey()) {
 			startElevenLabs();
 		}
