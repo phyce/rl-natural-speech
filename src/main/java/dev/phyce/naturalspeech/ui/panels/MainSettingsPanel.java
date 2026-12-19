@@ -263,7 +263,7 @@ public class MainSettingsPanel extends PluginPanel {
 
 		List<ModelRepository.ModelURL> modelURLS = modelRepository.getModelURLS();
 		for (ModelRepository.ModelURL modelUrl : modelURLS) {
-			ModelListItem listItem = new ModelListItem(textToSpeech, modelRepository, modelUrl);
+			ModelListItem listItem = new ModelListItem(textToSpeech, modelRepository, modelUrl, clientThread);
 			section.getContent().add(listItem);
 
 			ModelRepository.ModelRepositoryListener modelRepoListener = new ModelRepository.ModelRepositoryListener() {
@@ -633,7 +633,7 @@ public class MainSettingsPanel extends PluginPanel {
 
 				// if text to speech is running, restart
 				if (textToSpeech.isPiperStarted()) {
-					textToSpeech.stopPiper();
+					clientThread.invokeLater(textToSpeech::stopPiper);
 				}
 
 				piperPathInvalid = false;
