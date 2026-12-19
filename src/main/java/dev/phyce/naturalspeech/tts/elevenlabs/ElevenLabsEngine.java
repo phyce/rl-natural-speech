@@ -191,6 +191,17 @@ public class ElevenLabsEngine {
 		return total;
 	}
 
+	public int pendingAudioCount(String queueName) {
+		int total = (int) taskQueue.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue == null ? total : total + audioQueue.queue.size();
+	}
+
+	public boolean isPlaying(String queueName) {
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue != null && audioQueue.isPlaying();
+	}
+
 	public void silenceQueue(String queueName) {
 		taskQueue.removeIf(task -> queueName.equals(task.getAudioQueueName()));
 		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);

@@ -1,0 +1,136 @@
+package dev.phyce.naturalspeech.books;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
+import java.io.IOException;
+import java.io.Reader;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ScheduledExecutorService;
+import javax.annotation.CheckForNull;
+import lombok.Value;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.client.util.Filepath;
+
+@Slf4j
+@Singleton
+public class BookLibrary {
+	private static final String LIBRARY_FILE = "library.json";
+
+	private final Gson gson;
+	private final ScheduledExecutorService executor;
+	private final Map<String, TreeMap<Integer, String>> books = new LinkedHashMap<>();
+	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+	@CheckForNull
+	private Filepath file;
+
+	@Inject
+	public BookLibrary(Gson gson, ScheduledExecutorService executor) {
+		this.gson = gson;
+		this.executor = executor;
+	}
+
+	public void load(Filepath directory) {
+		synchronized (this) {
+			file = directory.joinSegment(LIBRARY_FILE);
+			books.clear();
+			if (file.exists()) {
+				try (Reader reader = file.openReader()) {
+					StoredLibrary stored = gson.fromJson(reader, StoredLibrary.class);
+					if (stored != null && stored.books != null) {
+						for (StoredBook book : stored.books) {
+							if (book.title != null && book.pages != null) books.put(book.title, new TreeMap<>(book.pages));
+						}
+					}
+				} catch (IOException | JsonParseException e) {
+					log.error("Failed to read the book library from {}", file, e);
+				}
+			}
+		}
+		notifyListeners();
+	}
+
+	public void addPages(String title, Map<Integer, String> pages) {
+		synchronized (this) {
+			TreeMap<Integer, String> book = books.remove(title);
+			if (book == null) book = new TreeMap<>();
+			boolean changed = false;
+			for (Map.Entry<Integer, String> page : pages.entrySet()) {
+				if (!page.getValue().equals(book.put(page.getKey(), page.getValue()))) changed = true;
+			}
+			books.put(title, book);
+			if (!changed) return;
+
+			save();
+		}
+		notifyListeners();
+	}
+
+	public synchronized TreeMap<Integer, String> getPages(String title) {
+		TreeMap<Integer, String> book = books.get(title);
+		return book == null ? new TreeMap<>() : new TreeMap<>(book);
+	}
+
+	public synchronized List<LibraryBook> listBooks() {
+		List<LibraryBook> list = new ArrayList<>();
+		books.forEach((title, pages) -> list.add(new LibraryBook(title, pages.size())));
+		Collections.reverse(list);
+		return list;
+	}
+
+	public void addListener(Runnable listener) {
+		listeners.add(listener);
+	}
+
+	public void removeListener(Runnable listener) {
+		listeners.remove(listener);
+	}
+
+	private void notifyListeners() {
+		listeners.forEach(Runnable::run);
+	}
+
+	private void save() {
+		Filepath target = file;
+		if (target == null) return;
+
+		StoredLibrary stored = new StoredLibrary();
+		stored.books = new ArrayList<>();
+		books.forEach((title, pages) -> {
+			StoredBook book = new StoredBook();
+			book.title = title;
+			book.pages = new TreeMap<>(pages);
+			stored.books.add(book);
+		});
+		String json = gson.toJson(stored);
+		executor.execute(() -> {
+			try {
+				target.write(json);
+			} catch (IOException e) {
+				log.error("Failed to save the book library to {}", target, e);
+			}
+		});
+	}
+
+	@Value
+	public static class LibraryBook {
+		String title;
+		int pageCount;
+	}
+
+	private static class StoredLibrary {
+		List<StoredBook> books;
+	}
+
+	private static class StoredBook {
+		String title;
+		Map<Integer, String> pages;
+	}
+}

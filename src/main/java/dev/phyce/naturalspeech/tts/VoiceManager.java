@@ -155,6 +155,15 @@ public class VoiceManager {
 		configManager.setConfiguration(CONFIG_GROUP, SOURCE_KEY_PREFIX + speechType.name(), source.toConfigValue());
 	}
 
+	@NonNull
+	public VoiceID getNarratorVoiceID() throws VoiceSelectionOutOfOption {
+		VoiceID voiceID = findActiveConfiguredVoice(MagicUsernames.NARRATOR);
+		if (voiceID == null) voiceID = findActiveConfiguredVoice(MagicUsernames.LOCAL_USER);
+		if (voiceID != null) return voiceID;
+
+		return getVoiceIDFromUsername(MagicUsernames.SYSTEM, getSource(SpeechType.SYSTEM_MESSAGES));
+	}
+
 	@CheckForNull
 	public VoiceID randomVoiceFromActiveModels(String standardized_username, VoiceSource source) {
 		int hashCode = standardized_username.hashCode();
@@ -368,6 +377,12 @@ public class VoiceManager {
 				standardized_username, result);
 			return result;
 		}
+	}
+
+	@CheckForNull
+	public VoiceID findActiveConfiguredVoice(@NonNull String standardized_username) {
+		List<VoiceID> voiceIDs = voiceConfig.findUsername(standardized_username);
+		return voiceIDs == null ? null : getFirstActiveVoice(voiceIDs);
 	}
 
 	public void setDefaultVoiceIDForUsername(@NonNull String standardized_username, VoiceID voiceID) {

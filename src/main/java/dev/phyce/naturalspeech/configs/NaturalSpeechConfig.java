@@ -17,6 +17,9 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String GLOBAL_NPC_VOICE = "globalNpcVoice";
 		public static final String SYSTEM_VOICE = "systemVoice";
 		public static final String TWITCH_VOICE = "twitchVoice";
+		public static final String NARRATOR_VOICE = "narratorVoice";
+		public static final String NARRATE_EXAMINE = "narrateExamine";
+		public static final String READ_BOOKS_ALOUD = "readBooksAloud";
 		public static final String AUTO_START = "autoStart";
 		public static final String DISTANCE_FADE = "distanceFade";
 		public static final String MASTER_VOLUME = "masterVolume";
@@ -225,6 +228,39 @@ public interface NaturalSpeechConfig extends Config {
 	//	default int playbackSpeed() {
 	//		return 100;
 	//	}
+
+	@ConfigItem(
+		position=16,
+		keyName=ConfigKeys.NARRATOR_VOICE,
+		name="Narrator voice",
+		description="Choose one voice for message boxes and books, example: libritts:0",
+		section=generalSettingsSection
+	)
+	default String narratorVoice() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=17,
+		keyName=ConfigKeys.NARRATE_EXAMINE,
+		name="Narrate examine text",
+		description="Read examine text in the narrator voice instead of yours",
+		section=generalSettingsSection
+	)
+	default boolean narrateExamine() {
+		return false;
+	}
+
+	@ConfigItem(
+		position=18,
+		keyName=ConfigKeys.READ_BOOKS_ALOUD,
+		name="Read books aloud",
+		description="Start reading a book aloud when you open it",
+		section=generalSettingsSection
+	)
+	default boolean readBooksAloud() {
+		return false;
+	}
 
 	//</editor-fold>
 

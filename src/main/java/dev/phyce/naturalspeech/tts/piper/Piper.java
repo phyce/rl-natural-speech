@@ -244,6 +244,17 @@ public class Piper {
 		return total;
 	}
 
+	public int pendingAudioCount(String queueName) {
+		int total = (int) piperTaskQueue.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue == null ? total : total + audioQueue.queue.size();
+	}
+
+	public boolean isPlaying(String queueName) {
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue != null && audioQueue.isPlaying();
+	}
+
 	public int countAlive() {
 		int result = 0;
 		for (PiperProcess process : processMap.values()) {
