@@ -343,7 +343,8 @@ public class TextToSpeech {
 			runtimeConfig.getPiperPath(),
 			modelConfig.getModelProcessCount(modelLocal.getModelName()),
 			dialogGen::get,
-			playbackGate
+			playbackGate,
+			SpeechSpeed.piperLengthScale(gson, modelLocal.getOnnxMetadata(), config.speechSpeed())
 		);
 
 		// Careful, PiperProcess listeners are not called on the client thread
