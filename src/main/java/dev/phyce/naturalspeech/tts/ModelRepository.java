@@ -202,7 +202,8 @@ public class ModelRepository {
 			File onnxMetadata = onnxMetadataTask.get();
 			File speakers = speakersTask.get();
 
-			if (!onnx.exists() || !onnxMetadata.exists() || !speakers.exists()) {
+			if (onnx == null || onnxMetadata == null || speakers == null
+				|| !onnx.exists() || !onnxMetadata.exists() || !speakers.exists()) {
 				// if any of the files doesn't exist after validation, throw
 				throw new IOException("Voice files downloaded are missing.");
 			}
