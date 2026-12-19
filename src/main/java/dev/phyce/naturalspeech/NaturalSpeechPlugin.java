@@ -155,7 +155,6 @@ public class NaturalSpeechPlugin extends Plugin {
 		}
 
 		if (config.autoStart()) {
-			// startUp runs on the Swing thread, Piper start/stop belongs on the client thread that reads the voice lists
 			clientThread.invokeLater(textToSpeech::startAll);
 		}
 

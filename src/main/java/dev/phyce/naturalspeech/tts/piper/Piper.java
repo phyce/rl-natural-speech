@@ -28,7 +28,6 @@ public class Piper {
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final LinkedBlockingQueue<PiperTask> piperTaskQueue = new LinkedBlockingQueue<>();
-	// set when audio is queued, guarded by namedAudioQueueMap's lock, so processAudioQueue can't miss a wake-up
 	private boolean audioQueued = false;
 	private final AudioPlayer audioPlayer;
 
@@ -104,7 +103,6 @@ public class Piper {
 		while (!processPiperTaskThread.isInterrupted()) {
 			PiperTask task;
 			try {
-				// blocks until a task is queued, a task added at any moment wakes it
 				task = piperTaskQueue.take();
 			} catch (InterruptedException e) {
 				return; // just exit on interrupt
@@ -166,7 +164,6 @@ public class Piper {
 
 			synchronized (namedAudioQueueMap) {
 				try {
-					// only wait while nothing was queued since the last pass, a signal sent before this wait isn't lost
 					while (!audioQueued) {
 						namedAudioQueueMap.wait();
 					}
@@ -195,7 +192,6 @@ public class Piper {
 							} while (task != null);
 						} finally {
 							audioQueue.setPlaying(false);
-							// audio queued after the last poll was skipped while this thread still counted as playing
 							if (!audioQueue.queue.isEmpty()) signalAudioQueued();
 						}
 					}, String.format("[%s] AudioPlayer Thread for %s", this, queueName)).start();

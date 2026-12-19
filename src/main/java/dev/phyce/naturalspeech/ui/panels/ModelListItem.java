@@ -196,7 +196,6 @@ public class ModelListItem extends JPanel {
 		if (hasLocal) {
 			this.setToolTipText("Right click for other settings.");
 			JMenuItem remove = new JMenuItem("Remove");
-			// on the client thread, like other Piper start/stop calls, so Piper stops before its files are deleted
 			remove.addActionListener(ev -> clientThread.invokeLater(() -> {
 				try {
 					ModelRepository.ModelLocal modelLocal = modelRepository.loadModelLocal(modelUrl.getModelName());
@@ -248,7 +247,6 @@ public class ModelListItem extends JPanel {
 		}
 	}
 
-	// Starting and stopping Piper changes the voice lists the client thread reads, so it runs on the client thread.
 	private void setPiperRunning(ModelRepository.ModelLocal modelLocal, boolean running) {
 		clientThread.invokeLater(() -> {
 			if (!textToSpeech.isPiperStarted()) return;
