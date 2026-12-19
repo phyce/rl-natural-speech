@@ -9,12 +9,15 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javax.annotation.CheckForNull;
 
 final class ElevenLabsErrors {
 	private static final int MAX_REASON_LENGTH = 200;
 	static final int MAX_BODY_LENGTH = 1000;
 	private static final int HTTP_PAYMENT_REQUIRED = 402;
+	private static final int HTTP_SERVER_ERROR = 500;
+	private static final String ELEVENLABS_HAVING_PROBLEMS = "ElevenLabs is having problems right now. Try again later.";
 
 	private ElevenLabsErrors() {}
 
@@ -130,17 +133,55 @@ final class ElevenLabsErrors {
 	}
 
 	static String reasonKey(Gson gson, int httpCode, @CheckForNull String body) {
-		String code = null;
+		String code = errorCode(gson, body);
+		return code == null ? String.valueOf(httpCode) : httpCode + " " + code;
+	}
+
+	@CheckForNull
+	static String playerMessage(Gson gson, int httpCode, @CheckForNull String body) {
+		String code = errorCode(gson, body);
+		switch (code == null ? "" : code.toLowerCase(Locale.ROOT)) {
+			case "invalid_api_key":
+			case "missing_api_key":
+				return "your ElevenLabs API key isn't valid. Check it in the Natural Speech settings.";
+			case "missing_permissions":
+			case "insufficient_permissions":
+				return "your ElevenLabs API key isn't allowed to speak or list voices."
+					+ " Turn those permissions on for the key at elevenlabs.io.";
+			case "voice_not_found":
+			case "voice_access_denied":
+				return "a voice you picked isn't in your ElevenLabs library any more. Choose another.";
+			case "model_access_denied":
+			case "feature_not_available":
+			case "subscription_required":
+				return "your ElevenLabs plan doesn't include this voice model.";
+			case "rate_limit_exceeded":
+			case "concurrent_limit_exceeded":
+			case "too_many_concurrent_requests":
+				return "too many lines at once for your ElevenLabs plan, so some were skipped.";
+			case "detected_unusual_activity":
+				return "ElevenLabs blocked free-plan use from your connection. This often happens on a VPN.";
+			case "system_busy":
+			case "internal_error":
+			case "service_unavailable":
+			case "maintenance":
+				return ELEVENLABS_HAVING_PROBLEMS;
+			default:
+				return httpCode >= HTTP_SERVER_ERROR ? ELEVENLABS_HAVING_PROBLEMS : null;
+		}
+	}
+
+	@CheckForNull
+	private static String errorCode(Gson gson, @CheckForNull String body) {
 		try {
 			JsonObject root = gson.fromJson(body, JsonObject.class);
 			JsonElement detail = root == null ? null : root.has("detail") ? root.get("detail") : root.get("error");
-			if (detail != null && detail.isJsonObject()) {
-				code = string(detail.getAsJsonObject(), "code");
-				if (code == null) code = string(detail.getAsJsonObject(), "status");
-			}
+			if (detail == null || !detail.isJsonObject()) return null;
+			String code = string(detail.getAsJsonObject(), "code");
+			return code != null ? code : string(detail.getAsJsonObject(), "status");
 		} catch (RuntimeException ignored) {
+			return null;
 		}
-		return code == null ? String.valueOf(httpCode) : httpCode + " " + code;
 	}
 
 	static String describe(IOException e) {

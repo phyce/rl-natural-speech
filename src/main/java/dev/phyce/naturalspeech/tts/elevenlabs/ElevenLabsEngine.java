@@ -173,7 +173,8 @@ public class ElevenLabsEngine {
 
 		boolean outOfCredits = ElevenLabsErrors.isOutOfCredits(gson, code, body);
 		errorNotice.error(outOfCredits ? null : "speak " + ElevenLabsErrors.reasonKey(gson, code, body),
-			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't speak a line", code, body), details);
+			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't speak a line", code, body),
+			ElevenLabsErrors.playerMessage(gson, code, body), details);
 		if (outOfCredits) creditsNotice.show();
 	}
 

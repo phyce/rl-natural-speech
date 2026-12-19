@@ -30,15 +30,21 @@ public class ElevenLabsErrorNotice {
 	}
 
 	void error(@CheckForNull String reasonKey, String failure, @CheckForNull String details) {
+		error(reasonKey, failure, null, details);
+	}
+
+	void error(@CheckForNull String reasonKey, String failure, @CheckForNull String playerMessage,
+			   @CheckForNull String details) {
 		failure = redact(failure);
 		log.error(details == null ? failure : failure + "\n" + redact(details));
 		if (reasonKey == null || !shownReasons.add(reasonKey)) return;
 
+		String chatText = playerMessage == null ? failure : playerMessage;
 		chatMessageManager.queue(QueuedMessage.builder()
 			.type(ChatMessageType.CONSOLE)
 			.runeLiteFormattedMessage(new ChatMessageBuilder()
 				.append(ChatColorType.HIGHLIGHT)
-				.append("Natural Speech: " + failure + (failure.endsWith(".") ? "" : "."))
+				.append("Natural Speech: " + chatText + (chatText.endsWith(".") ? "" : "."))
 				.build())
 			.build());
 	}

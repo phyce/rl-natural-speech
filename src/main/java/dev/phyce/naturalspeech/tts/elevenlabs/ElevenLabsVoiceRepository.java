@@ -158,6 +158,7 @@ public class ElevenLabsVoiceRepository {
 
 		errorNotice.error("voices " + ElevenLabsErrors.reasonKey(gson, code, errorBody),
 			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't load your voices", code, errorBody),
+			ElevenLabsErrors.playerMessage(gson, code, errorBody),
 			errorBody.isBlank() ? null
 				: "Response: " + ElevenLabsErrors.oneLine(errorBody, ElevenLabsErrors.MAX_BODY_LENGTH));
 	}
