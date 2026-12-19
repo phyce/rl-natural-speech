@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.enums.BossRegions;
 import static dev.phyce.naturalspeech.enums.Locations.inGrandExchange;
+import static dev.phyce.naturalspeech.enums.Locations.inMasteringMixology;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.ModelLocalUnavailableException;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
@@ -431,6 +432,11 @@ public class SpeechEventHandler {
 			return true;
 		}
 
+		if (isMasteringMixologyMessageMuted(message)) {
+			log.trace("Muting message. Mastering Mixology game message. Message:{}", message.getMessage());
+			return true;
+		}
+
 		if (isSelfMuted(message)) {
 			log.trace("Muting message. Self muted. Message:{}", message.getMessage());
 			return true;
@@ -488,6 +494,12 @@ public class SpeechEventHandler {
 		if (config.muteGrandExchange() && inGrandExchange(client.getLocalPlayer().getWorldLocation())) return true;
 
 		return false;
+	}
+
+	private boolean isMasteringMixologyMessageMuted(ChatMessage message) {
+		if (!config.muteMasteringMixology() || message.getType() != ChatMessageType.GAMEMESSAGE) return false;
+		if (client.getLocalPlayer() == null) return false;
+		return inMasteringMixology(client.getLocalPlayer().getWorldLocation());
 	}
 
 	public boolean isMessageTypeDisabledInConfig(ChatMessage message) {
