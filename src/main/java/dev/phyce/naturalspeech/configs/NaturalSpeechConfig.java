@@ -16,6 +16,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String PERSONAL_VOICE = "personalVoice";
 		public static final String GLOBAL_NPC_VOICE = "globalNpcVoice";
 		public static final String SYSTEM_VOICE = "systemVoice";
+		public static final String CLAN_CHAT_VOICE = "clanChatVoice";
+		public static final String FRIENDS_CHAT_VOICE = "friendsChatVoice";
 		public static final String TWITCH_VOICE = "twitchVoice";
 		public static final String AUTO_START = "autoStart";
 		public static final String DISTANCE_FADE = "distanceFade";
@@ -55,8 +57,6 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
-		public static final String CLAN_CHAT_VOICE = "clanChatVoice";
-		public static final String FRIENDS_CHAT_VOICE = "friendsChatVoice";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -67,12 +67,19 @@ public interface NaturalSpeechConfig extends Config {
 	)
 	String generalSettingsSection = "generalSettingsSection";
 
+	@ConfigSection(
+		name="Voice overrides",
+		description="Choose the voice for each group of speakers",
+		position=1
+	)
+	String voiceOverridesSection = "voiceOverridesSection";
+
 	@ConfigItem(
 		position=1,
 		keyName=ConfigKeys.PERSONAL_VOICE,
 		name="Personal voice ID",
 		description="Choose one of the voices for your character, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 
 	)
 	default String personalVoiceID() {
@@ -84,7 +91,7 @@ public interface NaturalSpeechConfig extends Config {
 		keyName=ConfigKeys.GLOBAL_NPC_VOICE,
 		name="Global default NPC voice",
 		description="Choose one of the voices for all NPCs, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 	)
 	default String globalNpcVoice() {
 		return "";
@@ -95,7 +102,7 @@ public interface NaturalSpeechConfig extends Config {
 		keyName=ConfigKeys.SYSTEM_VOICE,
 		name="System message voice",
 		description="Choose one of the voices for system messages, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 
 	)
 	default String systemVoice() {
@@ -107,9 +114,31 @@ public interface NaturalSpeechConfig extends Config {
 		keyName=ConfigKeys.TWITCH_VOICE,
 		name="Twitch chat voice",
 		description="Choose one of the voices for Twitch chat, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 	)
 	default String twitchVoice() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=5,
+		keyName=ConfigKeys.CLAN_CHAT_VOICE,
+		name="Clan chat voice",
+		description="Choose one voice for all clan chat, example: libritts:0",
+		section=voiceOverridesSection
+	)
+	default String clanChatVoice() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=6,
+		keyName=ConfigKeys.FRIENDS_CHAT_VOICE,
+		name="Friends chat voice",
+		description="Choose one voice for all friends chat, example: libritts:0",
+		section=voiceOverridesSection
+	)
+	default String friendsChatVoice() {
 		return "";
 	}
 
@@ -215,28 +244,6 @@ public interface NaturalSpeechConfig extends Config {
 		return 30;
 	}
 
-	@ConfigItem(
-		position=14,
-		keyName=ConfigKeys.CLAN_CHAT_VOICE,
-		name="Clan chat voice",
-		description="Choose one voice for all clan chat, example: libritts:0",
-		section=generalSettingsSection
-	)
-	default String clanChatVoice() {
-		return "";
-	}
-
-	@ConfigItem(
-		position=15,
-		keyName=ConfigKeys.FRIENDS_CHAT_VOICE,
-		name="Friends chat voice",
-		description="Choose one voice for all friends chat, example: libritts:0",
-		section=generalSettingsSection
-	)
-	default String friendsChatVoice() {
-		return "";
-	}
-
 	//	@ConfigItem(
 	//		position=5,
 	//		keyName="playbackSpeed",
@@ -256,7 +263,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name=ConfigKeys.SPEECH_GENERATION,
 		description="Settings to choose which messages should be played",
-		position=1
+		position=2
 	)
 	String ttsOptionsSection = "ttsOptionsSection";
 
@@ -452,7 +459,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="Mute",
 		description="Change mute settings here",
-		position=2
+		position=3
 	)
 	String muteOptionsSection = "muteOptionsSection";
 
@@ -533,7 +540,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="Other",
 		description="Other settings",
-		position=4
+		position=5
 	)
 	String otherOptionsSection = "otherOptionsSection";
 
@@ -580,7 +587,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="ElevenLabs",
 		description="ElevenLabs settings",
-		position=3
+		position=4
 	)
 	String elevenLabsSection = "elevenLabsSection";
 
