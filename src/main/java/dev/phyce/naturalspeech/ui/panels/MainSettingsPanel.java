@@ -217,7 +217,7 @@ public class MainSettingsPanel extends PluginPanel {
 				}
 			}
 		});
-		instructionsLink.setBorder(new EmptyBorder(0, 0, 5, 0));
+		instructionsLink.setBorder(new EmptyBorder(0, 0, 2, 0));
 		mainContentPanel.add(instructionsLink);
 
 		// Discord Link
@@ -234,7 +234,7 @@ public class MainSettingsPanel extends PluginPanel {
 				}
 			}
 		});
-		discordLink.setBorder(new EmptyBorder(0, 0, 5, 0));
+		discordLink.setBorder(new EmptyBorder(3, 0, 5, 0));
 		mainContentPanel.add(discordLink);
 
 	}
