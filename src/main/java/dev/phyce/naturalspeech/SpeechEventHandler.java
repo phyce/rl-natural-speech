@@ -30,7 +30,6 @@ import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.ParamID;
 import net.runelite.api.Player;
-import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.OverheadTextChanged;
 import net.runelite.api.events.WidgetClosed;
@@ -433,6 +432,11 @@ public class SpeechEventHandler {
 			return true;
 		}
 
+		if (isMasteringMixologyMessageMuted(message)) {
+			log.trace("Muting message. Mastering Mixology game message. Message:{}", message.getMessage());
+			return true;
+		}
+
 		if (isSelfMuted(message)) {
 			log.trace("Muting message. Self muted. Message:{}", message.getMessage());
 			return true;
@@ -486,9 +490,16 @@ public class SpeechEventHandler {
 
 	private boolean isAreaDisabled() {
 		if (client.getLocalPlayer() == null) return false;
-		WorldPoint location = client.getLocalPlayer().getWorldLocation();
-		if (config.muteGrandExchange() && inGrandExchange(location)) return true;
-		return config.muteMasteringMixology() && inMasteringMixology(location);
+		//noinspection RedundantIfStatement
+		if (config.muteGrandExchange() && inGrandExchange(client.getLocalPlayer().getWorldLocation())) return true;
+
+		return false;
+	}
+
+	private boolean isMasteringMixologyMessageMuted(ChatMessage message) {
+		if (!config.muteMasteringMixology() || message.getType() != ChatMessageType.GAMEMESSAGE) return false;
+		if (client.getLocalPlayer() == null) return false;
+		return inMasteringMixology(client.getLocalPlayer().getWorldLocation());
 	}
 
 	public boolean isMessageTypeDisabledInConfig(ChatMessage message) {
