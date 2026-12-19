@@ -55,6 +55,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String SILENCE_NEARBY_CHAT_ON_TELEPORT = "silenceNearbyChatOnTeleport";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -211,6 +212,17 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	@ConfigItem(
+		position=16,
+		keyName=ConfigKeys.SILENCE_NEARBY_CHAT_ON_TELEPORT,
+		name="Silence nearby chat when teleporting",
+		description="Stop public chat and NPC overhead text when you teleport away",
+		section=generalSettingsSection
+	)
+	default boolean silenceNearbyChatOnTeleport() {
+		return true;
 	}
 
 	//	@ConfigItem(

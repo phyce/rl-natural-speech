@@ -19,6 +19,7 @@ import dev.phyce.naturalspeech.tts.VoiceSource;
 import dev.phyce.naturalspeech.utils.TextUtil;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +29,9 @@ import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.ParamID;
 import net.runelite.api.Player;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.events.OverheadTextChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
@@ -41,6 +44,12 @@ import net.runelite.client.util.Text;
 
 @Slf4j
 public class SpeechEventHandler {
+
+	private static final int NEARBY_DISTANCE = 15;
+
+	private final Set<String> nearbySpeakerQueueNames = new HashSet<>();
+	private final Set<String> nearbySpeakerQueueNamesThisTick = new HashSet<>();
+	private WorldPoint lastLocalPlayerLocation;
 
 	private final Client client;
 	private final NaturalSpeechConfig config;
@@ -65,6 +74,24 @@ public class SpeechEventHandler {
 		this.duplicateSuppressor = duplicateSuppressor;
 
 		this.clientThread = clientThread;
+	}
+
+	@Subscribe
+	private void onGameTick(GameTick event) {
+		WorldPoint previousLocation = lastLocalPlayerLocation;
+		Player localPlayer = client.getLocalPlayer();
+		lastLocalPlayerLocation = localPlayer == null ? null : localPlayer.getWorldLocation();
+
+		if (previousLocation != null && lastLocalPlayerLocation != null
+			&& previousLocation.distanceTo2D(lastLocalPlayerLocation) > NEARBY_DISTANCE * 2) {
+			log.debug("Teleport detected from {} to {}", previousLocation, lastLocalPlayerLocation);
+			if (config.silenceNearbyChatOnTeleport()) {
+				nearbySpeakerQueueNames.forEach(textToSpeech::silenceQueue);
+			}
+			nearbySpeakerQueueNames.clear();
+		}
+		nearbySpeakerQueueNames.addAll(nearbySpeakerQueueNamesThisTick);
+		nearbySpeakerQueueNamesThisTick.clear();
 	}
 
 	@Subscribe(priority=-100)
@@ -111,6 +138,13 @@ public class SpeechEventHandler {
 				}
 				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
 				voiceManager.rememberHeardPlayer(username, voiceId);
+				if (speechTypeFor(message) == SpeechType.PUBLIC_CHAT) {
+					nearbySpeakerQueueNamesThisTick.add(username);
+				}
+				else {
+					nearbySpeakerQueueNames.remove(username);
+					nearbySpeakerQueueNamesThisTick.remove(username);
+				}
 				text = textToSpeech.expandShortenedPhrases(text);
 				text = TextUtil.renderLargeNumbers(text);
 
@@ -255,6 +289,7 @@ public class SpeechEventHandler {
 			VoiceID voiceID = null;
 			try {
 				voiceID = voiceManager.getVoiceIDFromNPCId(npc.getId(), npc.getName(), source);
+				nearbySpeakerQueueNamesThisTick.add(npc.getName());
 				voiceManager.rememberHeardNpc(npc.getId(), npc.getName(), voiceID);
 				textToSpeech.speak(voiceID, text, distance, npc.getName());
 			} catch (VoiceSelectionOutOfOption e) {
