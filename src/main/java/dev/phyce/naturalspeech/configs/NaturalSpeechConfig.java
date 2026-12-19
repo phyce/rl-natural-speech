@@ -55,6 +55,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String CLAN_CHAT_VOICE = "clanChatVoice";
+		public static final String FRIENDS_CHAT_VOICE = "friendsChatVoice";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -211,6 +213,28 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=1, max=200)
 	default int sequentialPlaybackQueueSize() {
 		return 30;
+	}
+
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.CLAN_CHAT_VOICE,
+		name="Clan chat voice",
+		description="Choose one voice for all clan chat, example: libritts:0",
+		section=generalSettingsSection
+	)
+	default String clanChatVoice() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=15,
+		keyName=ConfigKeys.FRIENDS_CHAT_VOICE,
+		name="Friends chat voice",
+		description="Choose one voice for all friends chat, example: libritts:0",
+		section=generalSettingsSection
+	)
+	default String friendsChatVoice() {
+		return "";
 	}
 
 	//	@ConfigItem(

@@ -7,6 +7,8 @@ public final class MagicUsernames {
 	public static final String DIALOG = "&dialog";
 	public static final String TWITCH = "&twitch";
 	public static final String VOICE_EXPLORER = "&VoiceExplorer";
+	public static final String CLAN_CHAT = "&clanchat";
+	public static final String FRIENDS_CHAT = "&friendschat";
 
 	public static boolean isMagicUsername(String username) {
 		return username.startsWith("&");
