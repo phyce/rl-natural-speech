@@ -537,7 +537,6 @@ public class SpeechEventHandler {
 		if (message.getType() == ChatMessageType.CLAN_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GUEST_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GIM_CHAT) return false;
-		// friends are never muted by level
 		if (isFriend(message)) return false;
 		//noinspection RedundantIfStatement
 		if (getLevel(message.getName()) < config.muteLevelThreshold()) return true;
