@@ -219,7 +219,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=14,
 		keyName=ConfigKeys.NARRATOR_VOICE,
 		name="Narrator voice",
-		description="Choose one of the voices for examine text, example: libritts:0. Leave empty to use your personal voice.",
+		description="Choose one of the voices for examine text, example: libritts:0",
 		section=generalSettingsSection
 	)
 	default String narratorVoice() {
@@ -230,7 +230,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=15,
 		keyName=ConfigKeys.CLAN_VOICE,
 		name="Clan chat voice",
-		description="Choose one voice for every clan chat message, example: libritts:0. Leave empty to give each player their own voice.",
+		description="Choose one voice for all clan chat, example: libritts:0",
 		section=generalSettingsSection
 	)
 	default String clanVoice() {
