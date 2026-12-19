@@ -41,6 +41,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String LOGIN_LOGOUT = "loginLogout";
 		public static final String TWITCH_CHAT = "twitchChat";
 		public static final String MUTE_GRAND_EXCHANGE = "muteGrandExchange";
+		public static final String MUTE_MASTERING_MIXOLOGY = "muteMasteringMixology";
 		public static final String MUTE_SELF = "muteSelf";
 		public static final String MUTE_OTHERS = "muteOthers";
 		public static final String MUTE_LEVEL_THRESHOLD = "muteLevelThreshold";
@@ -506,6 +507,17 @@ public interface NaturalSpeechConfig extends Config {
 		section=muteOptionsSection
 	)
 	default boolean muteGrandExchange() {
+		return true;
+	}
+
+	@ConfigItem(
+		position=4,
+		keyName=ConfigKeys.MUTE_MASTERING_MIXOLOGY,
+		name="Mastering Mixology",
+		description="Disable text-to-speech in the Mastering Mixology lab.",
+		section=muteOptionsSection
+	)
+	default boolean muteMasteringMixology() {
 		return true;
 	}
 

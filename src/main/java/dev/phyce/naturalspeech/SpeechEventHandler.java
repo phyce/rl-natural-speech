@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.enums.BossRegions;
 import static dev.phyce.naturalspeech.enums.Locations.inGrandExchange;
+import static dev.phyce.naturalspeech.enums.Locations.inMasteringMixology;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.ModelLocalUnavailableException;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
@@ -29,6 +30,7 @@ import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.ParamID;
 import net.runelite.api.Player;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.OverheadTextChanged;
 import net.runelite.api.events.WidgetClosed;
@@ -484,10 +486,9 @@ public class SpeechEventHandler {
 
 	private boolean isAreaDisabled() {
 		if (client.getLocalPlayer() == null) return false;
-		//noinspection RedundantIfStatement
-		if (config.muteGrandExchange() && inGrandExchange(client.getLocalPlayer().getWorldLocation())) return true;
-
-		return false;
+		WorldPoint location = client.getLocalPlayer().getWorldLocation();
+		if (config.muteGrandExchange() && inGrandExchange(location)) return true;
+		return config.muteMasteringMixology() && inMasteringMixology(location);
 	}
 
 	public boolean isMessageTypeDisabledInConfig(ChatMessage message) {
