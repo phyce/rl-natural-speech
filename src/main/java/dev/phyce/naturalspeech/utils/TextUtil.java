@@ -169,10 +169,12 @@ public final class TextUtil {
 	private static final Pattern VARIABLE_TAG_PATTERN =
 		Pattern.compile("<([a-z]+_[a-z0-9_]+)(?:=([^>]*)|:[a-z0-9_]+)?>");
 	private static final Pattern COLOUR_MACRO_PATTERN = Pattern.compile("@[a-z][a-z0-9_]*@");
+	private static final Pattern BROADCAST_ID_PREFIX_PATTERN = Pattern.compile("^[A-Z]+_ID:\\d+\\|");
 	private static final Pattern WHITESPACE_PATTERN = Pattern.compile("[\\s\\u00A0]+");
 
 	public static String stripChatTags(String text) {
 		if (text == null || text.isEmpty()) return text;
+		text = BROADCAST_ID_PREFIX_PATTERN.matcher(text).replaceFirst("");
 		text = resolveVariableTags(text);
 		text = COLOUR_MACRO_PATTERN.matcher(text).replaceAll("");
 		text = text.replace("-<br>", "-").replace("<br>", " ")
