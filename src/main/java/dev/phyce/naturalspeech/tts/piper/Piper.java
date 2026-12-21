@@ -8,12 +8,11 @@ import dev.phyce.naturalspeech.tts.VoiceID;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.IntSupplier;
 import javax.annotation.CheckForNull;
 import lombok.AllArgsConstructor;
@@ -25,10 +24,11 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class Piper {
 	@Getter
-	private final Map<Long, PiperProcess> processMap = new HashMap<>();
+	private final Map<Long, PiperProcess> processMap = new ConcurrentHashMap<>();
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
-	private final ConcurrentLinkedQueue<PiperTask> piperTaskQueue = new ConcurrentLinkedQueue<>();
+	private final LinkedBlockingQueue<PiperTask> piperTaskQueue = new LinkedBlockingQueue<>();
+	private boolean audioQueued = false;
 	private final AudioPlayer audioPlayer;
 
 	@Getter
@@ -104,27 +104,20 @@ public class Piper {
 	//Process message queue
 	public void processPiperTask() {
 		while (!processPiperTaskThread.isInterrupted()) {
-			if (piperTaskQueue.isEmpty()) {
-				synchronized (piperTaskQueue) {
-					try {
-						piperTaskQueue.wait();
-					} catch (InterruptedException e) {
-						return; // just exit on interrupt
-					}
-				}
-				continue; // double check emptiness after notify.
+			PiperTask task;
+			try {
+				task = piperTaskQueue.take();
+			} catch (InterruptedException e) {
+				return; // just exit on interrupt
 			}
-
-			PiperTask task = piperTaskQueue.poll();
 
 			if (processMap.isEmpty()) {
 			}
 
 			// using iterator to loop, so if an invalid PiperProcess is found we can remove.
-			Iterator<Long> iter = processMap.keySet().iterator();
+			Iterator<Map.Entry<Long, PiperProcess>> iter = processMap.entrySet().iterator();
 			while (iter.hasNext()) {
-				long pid = iter.next();
-				PiperProcess process = processMap.get(pid);
+				PiperProcess process = iter.next().getValue();
 
 				if (!process.isAlive()) {
 					iter.remove();
@@ -159,7 +152,7 @@ public class Piper {
 							namedAudioQueueMap.computeIfAbsent(task.audioQueueName, audioQueueName -> new AudioQueue());
 						audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume()));
 
-						synchronized (namedAudioQueueMap) {namedAudioQueueMap.notify();}
+						signalAudioQueued();
 
 						break;
 					}
@@ -173,7 +166,10 @@ public class Piper {
 
 			synchronized (namedAudioQueueMap) {
 				try {
-					namedAudioQueueMap.wait();
+					while (!audioQueued) {
+						namedAudioQueueMap.wait();
+					}
+					audioQueued = false;
 				} catch (InterruptedException e) {
 					return;
 				}
@@ -198,11 +194,19 @@ public class Piper {
 							} while (task != null);
 						} finally {
 							audioQueue.setPlaying(false);
+							if (!audioQueue.queue.isEmpty()) signalAudioQueued();
 						}
 					}, String.format("[%s] AudioPlayer Thread for %s", this, queueName)).start();
 				}
 
 			});
+		}
+	}
+
+	private void signalAudioQueued() {
+		synchronized (namedAudioQueueMap) {
+			audioQueued = true;
+			namedAudioQueueMap.notify();
 		}
 	}
 
@@ -221,7 +225,6 @@ public class Piper {
 		}
 
 		piperTaskQueue.add(new PiperTask(text, voiceID, volume, audioQueueName, generation));
-		synchronized (piperTaskQueue) {piperTaskQueue.notify();}
 	}
 
 	public void clearQueue() {

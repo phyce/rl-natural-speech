@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.enums.BossRegions;
 import static dev.phyce.naturalspeech.enums.Locations.inGrandExchange;
+import static dev.phyce.naturalspeech.enums.Locations.inMasteringMixology;
 import dev.phyce.naturalspeech.enums.SpeechType;
 import dev.phyce.naturalspeech.exceptions.ModelLocalUnavailableException;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
@@ -21,6 +22,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
+import javax.annotation.CheckForNull;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -109,8 +111,16 @@ public class SpeechEventHandler {
 				if (config.friendsVolumeBoost() > 0 && PluginHelper.isFriend(username)) {
 					volumeBoost = config.friendsVolumeBoost();
 				}
-				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
-				voiceManager.rememberHeardPlayer(username, voiceId);
+				String channelUsername = chatChannelUsername(message.getType());
+				VoiceID channelVoice = channelUsername == null ? null : voiceManager.findActiveConfiguredVoice(channelUsername);
+				if (channelVoice != null) {
+					username = channelUsername;
+					voiceId = channelVoice;
+				}
+				else {
+					voiceId = voiceManager.getVoiceIDFromUsername(username, source);
+					voiceManager.rememberHeardPlayer(username, voiceId);
+				}
 				text = textToSpeech.expandShortenedPhrases(text);
 				text = TextUtil.renderLargeNumbers(text);
 
@@ -156,7 +166,7 @@ public class SpeechEventHandler {
 					return;
 				}
 				log.trace("Player dialog textWidget detected:{}", textWidget.getText());
-				String text = Text.sanitizeMultilineText(textWidget.getText());
+				String text = TextUtil.stripChatTags(textWidget.getText());
 				if (config.dialogTextReplacementsEnabled()) {
 					text = textToSpeech.expandShortenedPhrases(text);
 				}
@@ -195,7 +205,7 @@ public class SpeechEventHandler {
 				}
 				log.trace("NPC dialog textWidget detected:{}", textWidget.getText());
 
-				String text = Text.sanitizeMultilineText(textWidget.getText());
+				String text = TextUtil.stripChatTags(textWidget.getText());
 				if (config.dialogTextReplacementsEnabled()) {
 					text = textToSpeech.expandShortenedPhrases(text);
 				}
@@ -277,9 +287,12 @@ public class SpeechEventHandler {
 	public static boolean isChatInnerVoice(ChatMessage message) {
 		switch (message.getType()) {
 			case PUBLICCHAT:
+			case FRIENDSCHAT:
+			case CLAN_CHAT:
+			case CLAN_GUEST_CHAT:
+			case CLAN_GIM_CHAT:
 				return Objects.equals(Text.standardize(message.getName()), getLocalPlayerUsername());
 			case PRIVATECHATOUT:
-			case MODPRIVATECHAT:
 			case ITEM_EXAMINE:
 			case NPC_EXAMINE:
 			case OBJECT_EXAMINE:
@@ -293,14 +306,14 @@ public class SpeechEventHandler {
 	public static boolean isChatOtherPlayerVoice(ChatMessage message) {
 		switch (message.getType()) {
 			case PUBLICCHAT:
-				return !Objects.equals(Text.standardize(message.getName()), getLocalPlayerUsername());
-			case MODCHAT:
-			case PRIVATECHAT:
-			case MODPRIVATECHAT:
 			case FRIENDSCHAT:
 			case CLAN_CHAT:
 			case CLAN_GUEST_CHAT:
 			case CLAN_GIM_CHAT:
+				return !Objects.equals(Text.standardize(message.getName()), getLocalPlayerUsername());
+			case MODCHAT:
+			case PRIVATECHAT:
+			case MODPRIVATECHAT:
 				//			case TRADEREQ:
 				return true;
 			default:
@@ -329,6 +342,18 @@ public class SpeechEventHandler {
 				return true;
 			default:
 				return false;
+		}
+	}
+
+	@CheckForNull
+	private static String chatChannelUsername(ChatMessageType messageType) {
+		switch (messageType) {
+			case CLAN_CHAT:
+				return MagicUsernames.CLAN_CHAT;
+			case FRIENDSCHAT:
+				return MagicUsernames.FRIENDS_CHAT;
+			default:
+				return null;
 		}
 	}
 
@@ -401,8 +426,14 @@ public class SpeechEventHandler {
 
 		if (isTooCrowded()) return true;
 
-		if (message.getType() == ChatMessageType.PUBLICCHAT && isAreaDisabled()) {
+		if ((message.getType() == ChatMessageType.PUBLICCHAT || message.getType() == ChatMessageType.MODCHAT)
+			&& isAreaDisabled()) {
 			log.trace("Muting message. Area is disabled. Message:{}", message.getMessage());
+			return true;
+		}
+
+		if (isMasteringMixologyMessageMuted(message)) {
+			log.trace("Muting message. Mastering Mixology game message. Message:{}", message.getMessage());
 			return true;
 		}
 
@@ -463,6 +494,12 @@ public class SpeechEventHandler {
 		if (config.muteGrandExchange() && inGrandExchange(client.getLocalPlayer().getWorldLocation())) return true;
 
 		return false;
+	}
+
+	private boolean isMasteringMixologyMessageMuted(ChatMessage message) {
+		if (!config.muteMasteringMixology() || message.getType() != ChatMessageType.GAMEMESSAGE) return false;
+		if (client.getLocalPlayer() == null) return false;
+		return inMasteringMixology(client.getLocalPlayer().getWorldLocation());
 	}
 
 	public boolean isMessageTypeDisabledInConfig(ChatMessage message) {
@@ -529,12 +566,15 @@ public class SpeechEventHandler {
 		if (isNPCChatMessage(message) || isSystemMessage(message)) return false;
 		if (Objects.equals(MagicUsernames.LOCAL_USER, message.getName())) return false;
 		if (message.getType() == ChatMessageType.PRIVATECHAT) return false;
+		if (message.getType() == ChatMessageType.MODPRIVATECHAT) return false;
 		if (message.getType() == ChatMessageType.PRIVATECHATOUT) return false;
 		if (message.getType() == ChatMessageType.CLAN_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GUEST_CHAT) return false;
 		if (message.getType() == ChatMessageType.CLAN_GIM_CHAT) return false;
+		if (isFriend(message)) return false;
 		//noinspection RedundantIfStatement
-		if (getLevel(message.getName()) < config.muteLevelThreshold()) return true;
+		int level = getLevel(message.getName());
+		if (level != 0 && level < config.muteLevelThreshold()) return true;
 
 
 		return false;

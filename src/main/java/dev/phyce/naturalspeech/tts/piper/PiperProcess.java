@@ -26,6 +26,7 @@ public class PiperProcess {
 	@Getter
 	private final AtomicBoolean piperLocked;
 	private final ByteArrayOutputStream streamCapture = new ByteArrayOutputStream();
+	private boolean audioDone = false;
 	private final Path modelPath;
 	private final Process process;
 	private final BufferedWriter processStdIn;
@@ -110,6 +111,7 @@ public class PiperProcess {
 			while (!processStdErrThread.isInterrupted() && (line = reader.readLine()) != null) {
 				if (line.endsWith(" sec)")) {
 					synchronized (streamCapture) {
+						audioDone = true;
 						streamCapture.notify();
 					}
 				}
@@ -130,6 +132,7 @@ public class PiperProcess {
 
 			synchronized (streamCapture) {
 				streamCapture.reset();
+				audioDone = false;
 			}
 
 			processStdIn.write(TextUtil.generateJson(text, piperVoiceID));
@@ -137,7 +140,9 @@ public class PiperProcess {
 			processStdIn.flush();
 
 			synchronized (streamCapture) {
-				streamCapture.wait();
+				while (!audioDone) {
+					streamCapture.wait();
+				}
 
 				if (!valid) {
 					result = streamCapture.toByteArray();

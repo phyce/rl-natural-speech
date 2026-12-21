@@ -26,6 +26,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.util.ImageUtil;
@@ -37,6 +38,7 @@ public class ModelListItem extends JPanel {
 	private final TextToSpeech textToSpeech;
 	private final ModelRepository modelRepository;
 	private final ModelRepository.ModelURL modelUrl;
+	private final ClientThread clientThread;
 
 	private static final int BOTTOM_LINE_HEIGHT = 16;
 	static final ImageIcon ON_SWITCHER;
@@ -58,10 +60,11 @@ public class ModelListItem extends JPanel {
 	private MouseAdapter contextMenuMouseListener;
 
 	public ModelListItem(TextToSpeech textToSpeech, ModelRepository modelRepository,
-						 ModelRepository.ModelURL modelUrl) {
+						 ModelRepository.ModelURL modelUrl, ClientThread clientThread) {
 		this.textToSpeech = textToSpeech;
 		this.modelRepository = modelRepository;
 		this.modelUrl = modelUrl;
+		this.clientThread = clientThread;
 
 		this.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		this.setOpaque(true);
@@ -102,10 +105,10 @@ public class ModelListItem extends JPanel {
 					ModelRepository.ModelLocal modelLocal = modelRepository.loadModelLocal(modelUrl.getModelName());
 					if (textToSpeech.isPiperStarted()) {
 						if (toggleButton.isSelected()) {
-							textToSpeech.startPiperForModel(modelLocal);
+							setPiperRunning(modelLocal, true);
 						}
 						else {
-							textToSpeech.stopPiperForModel(modelLocal);
+							setPiperRunning(modelLocal, false);
 						}
 					}
 				} catch (IOException e) {
@@ -121,7 +124,8 @@ public class ModelListItem extends JPanel {
 			download.setBorder(new LineBorder(download.getBackground().darker()));
 		}
 		else {
-			download.setBackground(new Color(0x28BE28));
+			download.setBackground(new Color(0x236B23));
+			download.setForeground(Color.WHITE);
 			download.setBorder(new LineBorder(download.getBackground().darker()));
 			download.addActionListener(l -> {
 				download.setText("Downloading");
@@ -193,7 +197,7 @@ public class ModelListItem extends JPanel {
 		if (hasLocal) {
 			this.setToolTipText("Right click for other settings.");
 			JMenuItem remove = new JMenuItem("Remove");
-			remove.addActionListener(ev -> {
+			remove.addActionListener(ev -> clientThread.invokeLater(() -> {
 				try {
 					ModelRepository.ModelLocal modelLocal = modelRepository.loadModelLocal(modelUrl.getModelName());
 
@@ -211,7 +215,7 @@ public class ModelListItem extends JPanel {
 				} catch (IOException e) {
 					throw new RuntimeException(e);
 				}
-			});
+			}));
 			JMenuItem setProcessCount = new JMenuItem("Set Process Count");
 			setProcessCount.addActionListener(ev -> {
 				JFrame alwaysOnTopFrame = new JFrame();
@@ -231,7 +235,9 @@ public class ModelListItem extends JPanel {
 					textToSpeech.getModelConfig().setModelProcessCount(modelUrl.getModelName(), result);
 
 					// TODO(Louis) lazy hack, just reboot all processes with new configuration
-					if (textToSpeech.isPiperStarted()) textToSpeech.startPiper();
+					clientThread.invokeLater(() -> {
+						if (textToSpeech.isPiperStarted()) textToSpeech.startPiper();
+					});
 				}
 				else {
 					log.debug("Cancelled!");
@@ -240,6 +246,22 @@ public class ModelListItem extends JPanel {
 			});
 			this.contextMenuMouseListener = addPopupMenu(this, setProcessCount, remove);
 		}
+	}
+
+	private void setPiperRunning(ModelRepository.ModelLocal modelLocal, boolean running) {
+		clientThread.invokeLater(() -> {
+			if (!textToSpeech.isPiperStarted()) return;
+			if (running) {
+				try {
+					textToSpeech.startPiperForModel(modelLocal);
+				} catch (IOException e) {
+					throw new RuntimeException(e);
+				}
+			}
+			else {
+				textToSpeech.stopPiperForModel(modelLocal);
+			}
+		});
 	}
 
 	static MouseAdapter addPopupMenu(JPanel panel, JMenuItem... menuItems) {
