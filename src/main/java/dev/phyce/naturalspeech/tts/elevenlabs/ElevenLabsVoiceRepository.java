@@ -112,8 +112,8 @@ public class ElevenLabsVoiceRepository {
 		httpClient.newCall(request).enqueue(new Callback() {
 			@Override
 			public void onFailure(Call call, IOException e) {
-				errorNotice.error("voices " + e.getClass().getName(),
-					"ElevenLabs couldn't load your voices: " + ElevenLabsErrors.describe(e), e.toString());
+				errorNotice.error("ElevenLabs couldn't load your voices: " + ElevenLabsErrors.describe(e), null,
+					e.toString());
 				finish(generation, List.of(), "Could not reach ElevenLabs");
 			}
 
@@ -139,8 +139,8 @@ public class ElevenLabsVoiceRepository {
 						finish(generation, collected, null);
 					}
 				} catch (JsonParseException e) {
-					errorNotice.error("voices " + e.getClass().getName(),
-						"ElevenLabs couldn't load your voices: unexpected response", e.toString());
+					errorNotice.error("ElevenLabs couldn't load your voices: unexpected response", null,
+						e.toString());
 					finish(generation, List.of(), "Unexpected response from ElevenLabs");
 				}
 			}
@@ -156,8 +156,7 @@ public class ElevenLabsVoiceRepository {
 			}
 		}
 
-		errorNotice.error("voices " + ElevenLabsErrors.reasonKey(gson, code, errorBody),
-			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't load your voices", code, errorBody),
+		errorNotice.error(ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't load your voices", code, errorBody),
 			ElevenLabsErrors.playerMessage(gson, code, errorBody),
 			errorBody.isBlank() ? null
 				: "Response: " + ElevenLabsErrors.oneLine(errorBody, ElevenLabsErrors.MAX_BODY_LENGTH));

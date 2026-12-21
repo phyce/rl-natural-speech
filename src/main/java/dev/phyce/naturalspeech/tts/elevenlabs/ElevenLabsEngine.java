@@ -50,12 +50,10 @@ public class ElevenLabsEngine {
 	private final ElevenLabsCache cache;
 	private final PlaybackGate playbackGate;
 	private final IntSupplier dialogGenSupplier;
-	private final ElevenLabsCreditsNotice creditsNotice;
 	private final ElevenLabsErrorNotice errorNotice;
 
 	public ElevenLabsEngine(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config, ElevenLabsCache cache,
-							PlaybackGate playbackGate, IntSupplier dialogGenSupplier,
-							ElevenLabsCreditsNotice creditsNotice, ElevenLabsErrorNotice errorNotice) {
+							PlaybackGate playbackGate, IntSupplier dialogGenSupplier, ElevenLabsErrorNotice errorNotice) {
 		this.httpClient = httpClient.newBuilder()
 			.readTimeout(30, TimeUnit.SECONDS)
 			.build();
@@ -64,7 +62,6 @@ public class ElevenLabsEngine {
 		this.cache = cache;
 		this.playbackGate = playbackGate;
 		this.dialogGenSupplier = dialogGenSupplier;
-		this.creditsNotice = creditsNotice;
 		this.errorNotice = errorNotice;
 
 		synthesisExecutor = Executors.newSingleThreadExecutor(
@@ -154,8 +151,7 @@ public class ElevenLabsEngine {
 			return responseBody.bytes();
 		} catch (IOException e) {
 			if (!call.isCanceled()) {
-				errorNotice.error("speak " + e.getClass().getName(),
-					"ElevenLabs couldn't speak a line: " + ElevenLabsErrors.describe(e),
+				errorNotice.error("ElevenLabs couldn't speak a line: " + ElevenLabsErrors.describe(e), null,
 					requestDetails(task, model) + "\n" + e);
 			}
 			return null;
@@ -171,11 +167,8 @@ public class ElevenLabsEngine {
 			details += "\nResponse: " + ElevenLabsErrors.oneLine(body, ElevenLabsErrors.MAX_BODY_LENGTH);
 		}
 
-		boolean outOfCredits = ElevenLabsErrors.isOutOfCredits(gson, code, body);
-		errorNotice.error(outOfCredits ? null : "speak " + ElevenLabsErrors.reasonKey(gson, code, body),
-			ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't speak a line", code, body),
+		errorNotice.error(ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't speak a line", code, body),
 			ElevenLabsErrors.playerMessage(gson, code, body), details);
-		if (outOfCredits) creditsNotice.show();
 	}
 
 	private static String requestDetails(SpeechTask task, String model) {
