@@ -1,5 +1,6 @@
 package dev.phyce.naturalspeech.ui.panels;
 
+import com.google.common.html.HtmlEscapers;
 import com.google.inject.Inject;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
@@ -12,6 +13,7 @@ import dev.phyce.naturalspeech.tts.piper.Piper;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceManager;
 import dev.phyce.naturalspeech.tts.VoiceSource;
+import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsErrorNotice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoiceRepository;
 import dev.phyce.naturalspeech.ui.components.CollapsibleSection;
 import dev.phyce.naturalspeech.utils.OSValidator;
@@ -78,6 +80,7 @@ public class MainSettingsPanel extends PluginPanel {
 	private final TextToSpeech textToSpeech;
 	private final NaturalSpeechRuntimeConfig runtimeConfig;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
+	private final ElevenLabsErrorNotice elevenLabsErrorNotice;
 	private final List<ModelRepository.ModelRepositoryListener> modelRepositoryListeners;
 	private final List<TextToSpeech.TextToSpeechListener> textToSpeechListeners = new ArrayList<>();
 	private final Runnable statusListener = () -> SwingUtilities.invokeLater(this::refreshStatus);
@@ -88,6 +91,7 @@ public class MainSettingsPanel extends PluginPanel {
 	private final JLabel piperStatusLabel = buildStatusLabel();
 	private final JButton piperToggleButton = new JButton();
 	private final JLabel elevenLabsStatusLabel = buildStatusLabel();
+	private final JLabel elevenLabsErrorLabel = new JLabel("", SwingConstants.CENTER);
 	private final JButton elevenLabsToggleButton = new JButton();
 	private final JButton reloadVoicesButton = new JButton("Reload voices");
 	private final JButton clearCacheButton = new JButton("Clear cache");
@@ -104,6 +108,7 @@ public class MainSettingsPanel extends PluginPanel {
 		TextToSpeech textToSpeech,
 		NaturalSpeechRuntimeConfig runtimeConfig,
 		ElevenLabsVoiceRepository elevenLabsVoiceRepository,
+		ElevenLabsErrorNotice elevenLabsErrorNotice,
 		VoiceManager voiceManager
 	) {
 		super(false);
@@ -114,6 +119,7 @@ public class MainSettingsPanel extends PluginPanel {
 		this.voiceManager = voiceManager;
 		this.runtimeConfig = runtimeConfig;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
+		this.elevenLabsErrorNotice = elevenLabsErrorNotice;
 		this.modelRepositoryListeners = new ArrayList<>();
 
 		this.setLayout(new BorderLayout());
@@ -187,6 +193,7 @@ public class MainSettingsPanel extends PluginPanel {
 		});
 		elevenLabsVoiceRepository.addListener(statusListener);
 		elevenLabsVoiceRepository.addListener(speechGenerationListener);
+		elevenLabsErrorNotice.addListener(statusListener);
 
 		refreshStatus();
 		refreshSpeechGeneration();
@@ -337,6 +344,9 @@ public class MainSettingsPanel extends PluginPanel {
 			}
 		}));
 		elevenLabsStatusSection.getContent().add(buildStatusRow(elevenLabsStatusLabel, elevenLabsToggleButton));
+
+		elevenLabsErrorLabel.setForeground(ColorScheme.PROGRESS_ERROR_COLOR);
+		elevenLabsStatusSection.getContent().add(elevenLabsErrorLabel);
 
 		reloadVoicesButton.addActionListener(e -> textToSpeech.refreshElevenLabsVoices());
 
@@ -533,6 +543,9 @@ public class MainSettingsPanel extends PluginPanel {
 			setStatus(elevenLabsStatusLabel, "Ready", Color.GREEN.darker(),
 				voiceCount + " ElevenLabs voices available.");
 		}
+		String latestError = elevenLabsErrorNotice.getLatestError();
+		elevenLabsErrorLabel.setText(latestError == null ? "" : "<html><body style='width:150px'><center>"
+			+ HtmlEscapers.htmlEscaper().escape(latestError) + "</center></body></html>");
 		setToggle(elevenLabsToggleButton, started, "ElevenLabs");
 		reloadVoicesButton.setEnabled(started && !loading);
 		clearCacheButton.setEnabled(started);
