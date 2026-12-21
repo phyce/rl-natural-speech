@@ -129,7 +129,7 @@ public class ElevenLabsEngine {
 		if (apiKey.isEmpty()) return null;
 
 		if (System.currentTimeMillis() < pausedUntilMillis) {
-			log.debug("Skipping an ElevenLabs line, requests are paused after ElevenLabs said too many requests");
+			log.debug("Skipping an ElevenLabs line, too many requests");
 			return null;
 		}
 
@@ -159,7 +159,7 @@ public class ElevenLabsEngine {
 			return responseBody.bytes();
 		} catch (IOException e) {
 			if (!call.isCanceled()) {
-				errorNotice.error("ElevenLabs couldn't speak a line: " + ElevenLabsErrors.describe(e), null,
+				errorNotice.error("ElevenLabs error: " + ElevenLabsErrors.describe(e), null,
 					requestDetails(task, model) + "\n" + e);
 			}
 			return null;
@@ -178,7 +178,7 @@ public class ElevenLabsEngine {
 			details += "\nResponse: " + ElevenLabsErrors.oneLine(body, ElevenLabsErrors.MAX_BODY_LENGTH);
 		}
 
-		errorNotice.error(ElevenLabsErrors.httpFailure(gson, "ElevenLabs couldn't speak a line", code, body),
+		errorNotice.error(ElevenLabsErrors.httpFailure(gson, "ElevenLabs error", code, body),
 			ElevenLabsErrors.playerMessage(gson, code, body), details);
 	}
 
