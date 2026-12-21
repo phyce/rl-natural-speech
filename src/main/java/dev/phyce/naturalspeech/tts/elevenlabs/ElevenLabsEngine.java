@@ -35,6 +35,8 @@ public class ElevenLabsEngine {
 	private static final String OUTPUT_FORMAT = "pcm_22050";
 	private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 	private static final int MAX_PENDING_TASKS = 10;
+	private static final int HTTP_TOO_MANY_REQUESTS = 429;
+	private static final long TOO_MANY_REQUESTS_PAUSE_MILLIS = TimeUnit.SECONDS.toMillis(10);
 
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
@@ -51,6 +53,7 @@ public class ElevenLabsEngine {
 	private final PlaybackGate playbackGate;
 	private final IntSupplier dialogGenSupplier;
 	private final ElevenLabsErrorNotice errorNotice;
+	private volatile long pausedUntilMillis = 0;
 
 	public ElevenLabsEngine(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config, ElevenLabsCache cache,
 							PlaybackGate playbackGate, IntSupplier dialogGenSupplier, ElevenLabsErrorNotice errorNotice) {
@@ -125,6 +128,11 @@ public class ElevenLabsEngine {
 		String apiKey = config.elevenLabsApiKey().trim();
 		if (apiKey.isEmpty()) return null;
 
+		if (System.currentTimeMillis() < pausedUntilMillis) {
+			log.debug("Skipping an ElevenLabs line, requests are paused after ElevenLabs said too many requests");
+			return null;
+		}
+
 		JsonObject body = new JsonObject();
 		body.addProperty("text", task.getText());
 		body.addProperty("model_id", model);
@@ -161,6 +169,9 @@ public class ElevenLabsEngine {
 	}
 
 	private void reportHttpFailure(SpeechTask task, String model, int code, String body) {
+		if (code == HTTP_TOO_MANY_REQUESTS) {
+			pausedUntilMillis = System.currentTimeMillis() + TOO_MANY_REQUESTS_PAUSE_MILLIS;
+		}
 		body = errorNotice.redact(body);
 		String details = requestDetails(task, model);
 		if (!body.isBlank()) {
