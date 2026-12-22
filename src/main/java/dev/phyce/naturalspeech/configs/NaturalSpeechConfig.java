@@ -149,6 +149,17 @@ public interface NaturalSpeechConfig extends Config {
 	}
 
 	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.NARRATOR_VOICE,
+		name="Narrator voice",
+		description="Choose one voice for message boxes and books, example: libritts:0",
+		section=voiceOverridesSection
+	)
+	default String narratorVoice() {
+		return "";
+	}
+
+	@ConfigItem(
 		position=5,
 		keyName=ConfigKeys.AUTO_START,
 		name="Autostart the TTS engines",
@@ -250,17 +261,6 @@ public interface NaturalSpeechConfig extends Config {
 	@Range(min=25, max=200)
 	default int speechSpeed() {
 		return 100;
-	}
-
-	@ConfigItem(
-		position=16,
-		keyName=ConfigKeys.NARRATOR_VOICE,
-		name="Narrator voice",
-		description="Choose one voice for message boxes and books, example: libritts:0",
-		section=generalSettingsSection
-	)
-	default String narratorVoice() {
-		return "";
 	}
 
 	@ConfigItem(
