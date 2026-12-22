@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.IntSupplier;
+import javax.annotation.CheckForNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Value;
@@ -46,23 +47,26 @@ public class Piper {
 	 */
 	public static Piper start(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount)
 		throws IOException {
-		return new Piper(modelLocal, piperPath, instanceCount, () -> -1, PlaybackGate.disabled());
+		return new Piper(modelLocal, piperPath, instanceCount, () -> -1, PlaybackGate.disabled(), null);
 	}
 
 	public static Piper start(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
-		IntSupplier dialogGenSupplier, PlaybackGate playbackGate) throws IOException {
-		return new Piper(modelLocal, piperPath, instanceCount, dialogGenSupplier, playbackGate);
+		IntSupplier dialogGenSupplier, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
+		return new Piper(modelLocal, piperPath, instanceCount, dialogGenSupplier, playbackGate, lengthScale);
 	}
 
 	private final IntSupplier dialogGenSupplier;
 	private final PlaybackGate playbackGate;
+	@CheckForNull
+	private final Float lengthScale;
 
 	private Piper(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
-		IntSupplier dialogGenSupplier, PlaybackGate playbackGate) throws IOException {
+		IntSupplier dialogGenSupplier, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
 		this.modelLocal = modelLocal;
 		this.piperPath = piperPath;
 		this.dialogGenSupplier = dialogGenSupplier;
 		this.playbackGate = playbackGate;
+		this.lengthScale = lengthScale;
 
 		audioPlayer = new AudioPlayer();
 
@@ -82,7 +86,7 @@ public class Piper {
 		for (int index = 0; index < instanceCount; index++) {
 			PiperProcess process;
 			try {
-				process = PiperProcess.start(piperPath, modelLocal.getOnnx().toPath());
+				process = PiperProcess.start(piperPath, modelLocal.getOnnx().toPath(), lengthScale);
 				triggerOnPiperProcessStart(process);
 			} catch (IOException e) {
 				// clean-up stray instances before throwing

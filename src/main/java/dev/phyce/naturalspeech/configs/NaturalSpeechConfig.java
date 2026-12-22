@@ -6,6 +6,7 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(CONFIG_GROUP)
 public interface NaturalSpeechConfig extends Config {
@@ -58,6 +59,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String SPEECH_SPEED = "speechSpeed";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -212,17 +214,6 @@ public interface NaturalSpeechConfig extends Config {
 	}
 
 	@ConfigItem(
-		position=11,
-		keyName=ConfigKeys.MESSAGE_DUPLICATE_SUPPRESSOR,
-		name="Silence duplicate messages",
-		description="Prevents the same message from being constantly spammed",
-		section=generalSettingsSection
-	)
-	default boolean messageDuplicateSuppressorEnabled() {
-		return true;
-	}
-
-	@ConfigItem(
 		position=12,
 		keyName=ConfigKeys.SEQUENTIAL_PLAYBACK,
 		name="Single public message queue",
@@ -245,18 +236,18 @@ public interface NaturalSpeechConfig extends Config {
 		return 30;
 	}
 
-	//	@ConfigItem(
-	//		position=5,
-	//		keyName="playbackSpeed",
-	//		name="Playback speed",
-	//		description="The speed at which to play audio",
-	//		section=generalSettingsSection
-	//
-	//	)
-	//	@Range(min = 1, max = 500)
-	//	default int playbackSpeed() {
-	//		return 100;
-	//	}
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.SPEECH_SPEED,
+		name="Speech speed",
+		description="How fast voices talk",
+		section=generalSettingsSection
+	)
+	@Units(Units.PERCENT)
+	@Range(min=25, max=200)
+	default int speechSpeed() {
+		return 100;
+	}
 
 	//</editor-fold>
 
@@ -521,6 +512,16 @@ public interface NaturalSpeechConfig extends Config {
 		return true;
 	}
 
+	@ConfigItem(
+		position=5,
+		keyName=ConfigKeys.MESSAGE_DUPLICATE_SUPPRESSOR,
+		name="Duplicate messages",
+		description="Prevents the same message from being constantly spammed",
+		section=muteOptionsSection
+	)
+	default boolean messageDuplicateSuppressorEnabled() {
+		return true;
+	}
 
 
 	@ConfigItem(

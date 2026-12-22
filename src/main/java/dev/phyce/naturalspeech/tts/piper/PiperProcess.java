@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.annotation.CheckForNull;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -32,7 +33,7 @@ public class PiperProcess {
 	private final Thread processStdInThread;
 	private final Thread processStdErrThread;
 
-	private PiperProcess(Path piperPath, Path modelPath) throws IOException {
+	private PiperProcess(Path piperPath, Path modelPath, @CheckForNull Float lengthScale) throws IOException {
 		piperLocked = new AtomicBoolean(false);
 		piperLocked.set(false);
 		this.modelPath = modelPath;
@@ -43,6 +44,10 @@ public class PiperProcess {
 			"--output-raw",
 			"--json-input"
 		);
+		if (lengthScale != null) {
+			processBuilder.command().add("--length_scale");
+			processBuilder.command().add(Float.toString(lengthScale));
+		}
 
 		process = processBuilder.start();
 
@@ -64,8 +69,9 @@ public class PiperProcess {
 		else {return String.format("pid:dead model:%s", modelPath.getFileName());}
 	}
 
-	public static PiperProcess start(Path piperPath, Path modelPath) throws IOException {
-		return new PiperProcess(piperPath, modelPath);
+	public static PiperProcess start(Path piperPath, Path modelPath, @CheckForNull Float lengthScale)
+		throws IOException {
+		return new PiperProcess(piperPath, modelPath, lengthScale);
 	}
 
 	public void stop() {
