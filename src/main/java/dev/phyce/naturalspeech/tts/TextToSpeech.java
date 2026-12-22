@@ -342,13 +342,16 @@ public class TextToSpeech {
 			isPiperUnquarantined = MacUnquarantine.Unquarantine(runtimeConfig.getPiperPath());
 		}
 
+		ModelRepository.ModelURL modelURL = modelRepository.findModelURLFromModelName(modelLocal.getModelName());
+		Float fixedDurationRatio = modelURL == null ? null : modelURL.getFixedDurationRatio();
+
 		Piper piper = Piper.start(
 			modelLocal,
 			runtimeConfig.getPiperPath(),
 			modelConfig.getModelProcessCount(modelLocal.getModelName()),
 			dialogGen::get,
 			playbackGate,
-			SpeechSpeed.piperLengthScale(gson, modelLocal.getOnnxMetadata(), config.speechSpeed())
+			SpeechSpeed.piperLengthScale(gson, fixedDurationRatio, modelLocal.getOnnxMetadata(), config.speechSpeed())
 		);
 
 		// Careful, PiperProcess listeners are not called on the client thread

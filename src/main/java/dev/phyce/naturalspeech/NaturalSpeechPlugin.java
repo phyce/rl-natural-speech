@@ -276,6 +276,12 @@ public class NaturalSpeechPlugin extends Plugin {
 				log.trace("Detected ElevenLabs API key change, reloading ElevenLabs");
 				textToSpeech.reloadElevenLabs();
 				break;
+
+			case ConfigKeys.SPEECH_SPEED:
+				clientThread.invokeLater(() -> {
+					if (textToSpeech.isPiperStarted()) textToSpeech.startPiper();
+				});
+				break;
 		}
 
 	}

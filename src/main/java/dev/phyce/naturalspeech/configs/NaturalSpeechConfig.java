@@ -214,17 +214,6 @@ public interface NaturalSpeechConfig extends Config {
 	}
 
 	@ConfigItem(
-		position=11,
-		keyName=ConfigKeys.MESSAGE_DUPLICATE_SUPPRESSOR,
-		name="Silence duplicate messages",
-		description="Prevents the same message from being constantly spammed",
-		section=generalSettingsSection
-	)
-	default boolean messageDuplicateSuppressorEnabled() {
-		return true;
-	}
-
-	@ConfigItem(
 		position=12,
 		keyName=ConfigKeys.SEQUENTIAL_PLAYBACK,
 		name="Single public message queue",
@@ -251,11 +240,11 @@ public interface NaturalSpeechConfig extends Config {
 		position=14,
 		keyName=ConfigKeys.SPEECH_SPEED,
 		name="Speech speed",
-		description="How fast voices talk, restart Piper to apply",
+		description="How fast voices talk",
 		section=generalSettingsSection
 	)
 	@Units(Units.PERCENT)
-	@Range(min=50, max=200)
+	@Range(min=25, max=200)
 	default int speechSpeed() {
 		return 100;
 	}
@@ -523,6 +512,16 @@ public interface NaturalSpeechConfig extends Config {
 		return true;
 	}
 
+	@ConfigItem(
+		position=5,
+		keyName=ConfigKeys.MESSAGE_DUPLICATE_SUPPRESSOR,
+		name="Duplicate messages",
+		description="Prevents the same message from being constantly spammed",
+		section=muteOptionsSection
+	)
+	default boolean messageDuplicateSuppressorEnabled() {
+		return true;
+	}
 
 
 	@ConfigItem(
