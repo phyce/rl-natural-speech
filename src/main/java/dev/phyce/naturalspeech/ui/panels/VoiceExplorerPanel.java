@@ -67,6 +67,7 @@ public class VoiceExplorerPanel extends PluginPanel {
 	private final Map<CollapsibleSection, List<VoiceListItem>> modelSections = new LinkedHashMap<>();
 	private final Map<String, CollapsibleSection> sectionsByKey = new HashMap<>();
 	private final Map<String, Boolean> expandedStates = new HashMap<>();
+	private List<String> shownPiperModels = new ArrayList<>();
 	private final ModelRepository.ModelRepositoryListener modelRepositoryListener;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
 	private final Runnable elevenLabsListener;
@@ -183,12 +184,10 @@ public class VoiceExplorerPanel extends PluginPanel {
 		sectionListPanel.removeAll();
 
 		CollapsibleSection piperSection = buildEngineSection("Piper", "Voices that run on your computer.", "piper", true);
+		shownPiperModels = enabledPiperModels();
 		for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
-			try {
-				if (modelRepository.hasModelLocal(modelURL.getModelName())) {
-					buildSpeakerSegmentForVoice(piperSection, modelURL);
-				}
-			} catch (IOException ignore) {
+			if (shownPiperModels.contains(modelURL.getModelName())) {
+				buildSpeakerSegmentForVoice(piperSection, modelURL);
 			}
 		}
 
@@ -212,6 +211,26 @@ public class VoiceExplorerPanel extends PluginPanel {
 		if (singleSectionBox.isSelected()) collapseExtraSections();
 		searchFilter(searchBar.getText());
 		sectionListPanel.repaint();
+	}
+
+	@Override
+	public void onActivate() {
+		super.onActivate();
+		if (!enabledPiperModels().equals(shownPiperModels)) buildSpeakerList();
+	}
+
+	private List<String> enabledPiperModels() {
+		List<String> modelNames = new ArrayList<>();
+		for (ModelRepository.ModelURL modelURL : modelRepository.getModelURLS()) {
+			String modelName = modelURL.getModelName();
+			try {
+				if (modelRepository.hasModelLocal(modelName) && textToSpeech.getModelConfig().isModelEnabled(modelName)) {
+					modelNames.add(modelName);
+				}
+			} catch (IOException ignore) {
+			}
+		}
+		return modelNames;
 	}
 
 	private void addVoiceListItem(CollapsibleSection modelSection, VoiceListItem speakerItem) {

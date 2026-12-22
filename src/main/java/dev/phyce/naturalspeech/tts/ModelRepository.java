@@ -271,6 +271,8 @@ public class ModelRepository {
 		String description;
 		@Expose
 		String memorySize;
+		@Expose
+		Float fixedDurationRatio;
 	}
 
 
