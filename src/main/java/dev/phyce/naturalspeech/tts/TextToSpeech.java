@@ -407,7 +407,10 @@ public class TextToSpeech {
 			new Piper.PiperProcessLifetimeListener() {
 				@Override
 				public void onPiperProcessExit(PiperProcess process) {
-					clientThread.invokeLater(() -> triggerOnPiperExit(piper));
+					clientThread.invokeLater(() -> {
+						Piper current = pipers.get(modelLocal.getModelName());
+						if (current == null || current == piper) triggerOnPiperExit(piper);
+					});
 				}
 			}
 		);
