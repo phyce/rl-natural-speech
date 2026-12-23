@@ -8,6 +8,8 @@ public final class MagicUsernames {
 	public static final String CLAN_CHAT = "&clanchat";
 	public static final String FRIENDS_CHAT = "&friendschat";
 	public static final String TWITCH = "&twitch";
+	public static final String NARRATOR = "&narrator";
+	public static final String BOOK = "&book";
 
 	public static final String VOICE_EXPLORER = "&VoiceExplorer";
 

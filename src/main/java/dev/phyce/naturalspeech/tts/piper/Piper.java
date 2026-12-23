@@ -12,8 +12,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.function.IntSupplier;
+import java.util.function.ToIntFunction;
 import javax.annotation.CheckForNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -28,6 +29,7 @@ public class Piper {
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final LinkedBlockingQueue<PiperTask> piperTaskQueue = new LinkedBlockingQueue<>();
+	private final ConcurrentLinkedQueue<PiperTask> unfinishedTasks = new ConcurrentLinkedQueue<>();
 	private boolean audioQueued = false;
 	private final AudioPlayer audioPlayer;
 
@@ -47,28 +49,28 @@ public class Piper {
 	 */
 	public static Piper start(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount)
 		throws IOException {
-		return new Piper(modelLocal, piperPath, instanceCount, () -> -1, PlaybackGate.disabled(), null);
+		return new Piper(modelLocal, piperPath, instanceCount, queueName -> -1, PlaybackGate.disabled(), null);
 	}
 
 	public static Piper start(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
-		IntSupplier dialogGenSupplier, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
-		return new Piper(modelLocal, piperPath, instanceCount, dialogGenSupplier, playbackGate, lengthScale);
+		ToIntFunction<String> currentGeneration, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
+		return new Piper(modelLocal, piperPath, instanceCount, currentGeneration, playbackGate, lengthScale);
 	}
 
-	private final IntSupplier dialogGenSupplier;
+	private final ToIntFunction<String> currentGeneration;
 	private final PlaybackGate playbackGate;
 	@CheckForNull
 	private final Float lengthScale;
 
 	private Piper(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
-		IntSupplier dialogGenSupplier, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
+		ToIntFunction<String> currentGeneration, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
 		this.modelLocal = modelLocal;
 		this.piperPath = piperPath;
-		this.dialogGenSupplier = dialogGenSupplier;
+		this.currentGeneration = currentGeneration;
 		this.playbackGate = playbackGate;
 		this.lengthScale = lengthScale;
 
-		audioPlayer = new AudioPlayer();
+		audioPlayer = new AudioPlayer(playbackGate);
 
 		startMore(instanceCount);
 
@@ -143,14 +145,14 @@ public class Piper {
 					if (audioClip != null && audioClip.length > 0) {
 						// Drop stale audio whose generation has been bumped (e.g. user
 						// skipped past this dialog line while its synth was in flight).
-						if (task.generation >= 0 && task.generation != dialogGenSupplier.getAsInt()) {
+						if (task.generation >= 0 && task.generation != currentGeneration.applyAsInt(task.audioQueueName)) {
 							log.trace("Dropping stale audio for {} (gen {} != current {})",
-								task.audioQueueName, task.generation, dialogGenSupplier.getAsInt());
+								task.audioQueueName, task.generation, currentGeneration.applyAsInt(task.audioQueueName));
 							break;
 						}
 						AudioQueue audioQueue =
 							namedAudioQueueMap.computeIfAbsent(task.audioQueueName, audioQueueName -> new AudioQueue());
-						audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume()));
+						audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume(), task.isNarration()));
 
 						signalAudioQueued();
 
@@ -158,6 +160,8 @@ public class Piper {
 					}
 				}
 			}
+
+			unfinishedTasks.remove(task);
 		}
 	}
 
@@ -188,7 +192,7 @@ public class Piper {
 								try (PlaybackGate.Hold ignored = playbackGate.acquire(queueName)) {
 									task = audioQueue.queue.poll();
 									if (task != null) {
-										audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName);
+										audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName, task.isNarration());
 									}
 								}
 							} while (task != null);
@@ -211,10 +215,10 @@ public class Piper {
 	}
 
 	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName) throws IOException {
-		speak(text, voiceID, volume, audioQueueName, -1);
+		speak(text, voiceID, volume, audioQueueName, -1, false);
 	}
 
-	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation) throws IOException {
+	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration) throws IOException {
 		if (countAlive() == 0) {
 			throw new IOException("No active PiperProcess instances running for " + voiceID.getModelName());
 		}
@@ -224,11 +228,14 @@ public class Piper {
 			clearQueue();
 		}
 
-		piperTaskQueue.add(new PiperTask(text, voiceID, volume, audioQueueName, generation));
+		PiperTask task = new PiperTask(text, voiceID, volume, audioQueueName, generation, narration);
+		unfinishedTasks.add(task);
+		piperTaskQueue.add(task);
 	}
 
 	public void clearQueue() {
 		piperTaskQueue.clear();
+		unfinishedTasks.clear();
 		namedAudioQueueMap.values().forEach(audioQueue -> {
 			audioQueue.queue.clear();
 		});
@@ -236,6 +243,7 @@ public class Piper {
 
 	public void silenceQueue(String queueName) {
 		piperTaskQueue.removeIf(task -> queueName.equals(task.getAudioQueueName()));
+		unfinishedTasks.removeIf(task -> queueName.equals(task.getAudioQueueName()));
 		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
 		if (audioQueue != null) {
 			audioQueue.queue.clear();
@@ -249,6 +257,17 @@ public class Piper {
 			total += audioQueue.queue.size();
 		}
 		return total;
+	}
+
+	public int pendingAudioCount(String queueName) {
+		int total = (int) unfinishedTasks.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue == null ? total : total + audioQueue.queue.size();
+	}
+
+	public boolean isPlaying(String queueName) {
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue != null && audioQueue.isPlaying();
 	}
 
 	public int countAlive() {
@@ -329,6 +348,7 @@ public class Piper {
 		float volume;
 		String audioQueueName;
 		int generation;
+		boolean narration;
 	}
 
 	public interface PiperProcessLifetimeListener {

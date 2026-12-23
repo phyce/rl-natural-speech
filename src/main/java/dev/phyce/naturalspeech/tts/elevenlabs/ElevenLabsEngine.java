@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.IntSupplier;
+import java.util.function.ToIntFunction;
 import javax.annotation.CheckForNull;
 import lombok.Getter;
 import lombok.Value;
@@ -42,8 +42,11 @@ public class ElevenLabsEngine {
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final ConcurrentLinkedQueue<SpeechTask> taskQueue = new ConcurrentLinkedQueue<>();
+	private static final String PRELOAD_QUEUE = "preload";
+
+	private final ConcurrentLinkedQueue<SpeechTask> unfinishedTasks = new ConcurrentLinkedQueue<>();
 	private final AtomicReference<Call> activeCall = new AtomicReference<>();
-	private final AudioPlayer audioPlayer = new AudioPlayer();
+	private final AudioPlayer audioPlayer;
 	private final ExecutorService synthesisExecutor;
 	private final ExecutorService playbackExecutor;
 
@@ -52,12 +55,12 @@ public class ElevenLabsEngine {
 	private final NaturalSpeechConfig config;
 	private final ElevenLabsCache cache;
 	private final PlaybackGate playbackGate;
-	private final IntSupplier dialogGenSupplier;
+	private final ToIntFunction<String> currentGeneration;
 	private final ElevenLabsErrorNotice errorNotice;
 	private volatile long pausedUntilMillis = 0;
 
 	public ElevenLabsEngine(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config, ElevenLabsCache cache,
-							PlaybackGate playbackGate, IntSupplier dialogGenSupplier, ElevenLabsErrorNotice errorNotice) {
+							PlaybackGate playbackGate, ToIntFunction<String> currentGeneration, ElevenLabsErrorNotice errorNotice) {
 		this.httpClient = httpClient.newBuilder()
 			.readTimeout(30, TimeUnit.SECONDS)
 			.build();
@@ -65,7 +68,8 @@ public class ElevenLabsEngine {
 		this.config = config;
 		this.cache = cache;
 		this.playbackGate = playbackGate;
-		this.dialogGenSupplier = dialogGenSupplier;
+		this.audioPlayer = new AudioPlayer(playbackGate);
+		this.currentGeneration = currentGeneration;
 		this.errorNotice = errorNotice;
 
 		synthesisExecutor = Executors.newSingleThreadExecutor(
@@ -74,37 +78,57 @@ public class ElevenLabsEngine {
 			new ThreadFactoryBuilder().setNameFormat("ElevenLabs AudioPlayer %d").setDaemon(true).build());
 	}
 
-	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation) {
+	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration) {
 		if (taskQueue.size() > MAX_PENDING_TASKS) {
 			log.info("Cleared ElevenLabs queue because queue size is too large. (more than {})", MAX_PENDING_TASKS);
 			taskQueue.clear();
+			unfinishedTasks.clear();
 		}
 
-		taskQueue.add(new SpeechTask(text, voiceID, volume, audioQueueName, generation));
+		SpeechTask task = new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration);
+		unfinishedTasks.add(task);
+		taskQueue.add(task);
 		synthesisExecutor.execute(this::processSpeechTask);
+	}
+
+	public void preload(String text, VoiceID voiceID) {
+		if (!config.elevenLabsCacheEnabled()) return;
+
+		SpeechTask task = new SpeechTask(text, voiceID, 0, PRELOAD_QUEUE, -1, true);
+		synthesisExecutor.execute(() -> synthesize(task));
 	}
 
 	private void processSpeechTask() {
 		SpeechTask task = taskQueue.poll();
-		if (task == null || isStale(task)) return;
+		if (task == null) return;
+
+		try {
+			synthesizeAndQueue(task);
+		} finally {
+			unfinishedTasks.remove(task);
+		}
+	}
+
+	private void synthesizeAndQueue(SpeechTask task) {
+		if (isStale(task)) return;
 
 		byte[] audioClip = synthesize(task);
 		if (audioClip == null || audioClip.length == 0) return;
 
 		if (isStale(task)) {
 			log.trace("Dropping stale audio for {} (gen {} != current {})",
-				task.getAudioQueueName(), task.getGeneration(), dialogGenSupplier.getAsInt());
+				task.getAudioQueueName(), task.getGeneration(), currentGeneration.applyAsInt(task.getAudioQueueName()));
 			return;
 		}
 
 		AudioQueue audioQueue =
 			namedAudioQueueMap.computeIfAbsent(task.getAudioQueueName(), audioQueueName -> new AudioQueue());
-		audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume()));
+		audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume(), task.isNarration()));
 		startPlayback(task.getAudioQueueName(), audioQueue);
 	}
 
 	private boolean isStale(SpeechTask task) {
-		return task.getGeneration() >= 0 && task.getGeneration() != dialogGenSupplier.getAsInt();
+		return task.getGeneration() >= 0 && task.getGeneration() != currentGeneration.applyAsInt(task.getAudioQueueName());
 	}
 
 	@CheckForNull
@@ -213,7 +237,7 @@ public class ElevenLabsEngine {
 							return;
 						}
 					}
-					audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName);
+					audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName, task.isNarration());
 				}
 			}
 		});
@@ -231,8 +255,20 @@ public class ElevenLabsEngine {
 		return total;
 	}
 
+	public int pendingAudioCount(String queueName) {
+		int total = (int) unfinishedTasks.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue == null ? total : total + audioQueue.queue.size();
+	}
+
+	public boolean isPlaying(String queueName) {
+		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
+		return audioQueue != null && audioQueue.isPlaying();
+	}
+
 	public void silenceQueue(String queueName) {
 		taskQueue.removeIf(task -> queueName.equals(task.getAudioQueueName()));
+		unfinishedTasks.removeIf(task -> queueName.equals(task.getAudioQueueName()));
 		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
 		if (audioQueue != null) {
 			audioQueue.queue.clear();
@@ -242,6 +278,7 @@ public class ElevenLabsEngine {
 
 	public void clearQueue() {
 		taskQueue.clear();
+		unfinishedTasks.clear();
 		namedAudioQueueMap.values().forEach(audioQueue -> audioQueue.queue.clear());
 	}
 
@@ -263,5 +300,6 @@ public class ElevenLabsEngine {
 		float volume;
 		String audioQueueName;
 		int generation;
+		boolean narration;
 	}
 }

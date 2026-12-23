@@ -5,6 +5,11 @@ import ch.qos.logback.classic.Logger;
 import com.google.inject.Binder;
 import com.google.inject.Inject;
 import com.google.inject.Provides;
+import dev.phyce.naturalspeech.books.BookCatalog;
+import dev.phyce.naturalspeech.books.BookLibrary;
+import dev.phyce.naturalspeech.books.BookPreloader;
+import dev.phyce.naturalspeech.books.BookReader;
+import dev.phyce.naturalspeech.books.ReadingControls;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
@@ -30,10 +35,12 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ImageUtil;
 import org.slf4j.LoggerFactory;
 
@@ -58,6 +65,10 @@ public class NaturalSpeechPlugin extends Plugin {
 	private EventBus eventBus;
 	@Inject
 	private ClientThread clientThread;
+	@Inject
+	private OverlayManager overlayManager;
+	@Inject
+	private MouseManager mouseManager;
 
 	//</editor-fold>
 
@@ -72,6 +83,10 @@ public class NaturalSpeechPlugin extends Plugin {
 	private SpeechEventHandler speechEventHandler;
 	private MenuEventHandler menuEventHandler;
 	private CommandExecutedEventHandler commandExecutedEventHandler;
+	private BookLibrary bookLibrary;
+	private BookReader bookReader;
+	private BookPreloader bookPreloader;
+	private ReadingControls readingControls;
 
 	//</editor-fold>
 
@@ -123,6 +138,10 @@ public class NaturalSpeechPlugin extends Plugin {
 		speechEventHandler = injector.getInstance(SpeechEventHandler.class);
 		menuEventHandler = injector.getInstance(MenuEventHandler.class);
 		commandExecutedEventHandler = injector.getInstance(CommandExecutedEventHandler.class);
+		bookLibrary = injector.getInstance(BookLibrary.class);
+		bookReader = injector.getInstance(BookReader.class);
+		bookPreloader = injector.getInstance(BookPreloader.class);
+		readingControls = injector.getInstance(ReadingControls.class);
 
 		// registers to eventbus, make sure to unregister on shutdown()
 		eventBus.register(speechEventHandler);
@@ -130,6 +149,10 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.register(commandExecutedEventHandler);
 		eventBus.register(spamFilterPluglet);
 		eventBus.register(chatFilterPluglet);
+		eventBus.register(bookReader);
+		eventBus.register(bookPreloader);
+		overlayManager.add(readingControls);
+		mouseManager.registerMouseListener(readingControls);
 
 		// Build panel and navButton
 		{
@@ -154,10 +177,18 @@ public class NaturalSpeechPlugin extends Plugin {
 			log.error("Failed to open the ElevenLabs cache directory", e);
 		}
 
+		try {
+			bookLibrary.load(getPluginDirectory());
+			injector.getInstance(BookCatalog.class).load(getPluginDirectory());
+		} catch (IOException e) {
+			log.error("Failed to open the book library directory", e);
+		}
+
 		if (config.autoStart()) {
 			clientThread.invokeLater(textToSpeech::startAll);
 		}
 
+		updateConfigVoice(ConfigKeys.NARRATOR_VOICE, config.narratorVoice());
 		updateConfigVoice(ConfigKeys.PERSONAL_VOICE, config.personalVoiceID());
 		updateConfigVoice(ConfigKeys.GLOBAL_NPC_VOICE, config.globalNpcVoice());
 		updateConfigVoice(ConfigKeys.SYSTEM_VOICE, config.systemVoice());
@@ -176,6 +207,11 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.unregister(commandExecutedEventHandler);
 		eventBus.unregister(spamFilterPluglet);
 		eventBus.unregister(chatFilterPluglet);
+		eventBus.unregister(bookReader);
+		eventBus.unregister(bookPreloader);
+		overlayManager.remove(readingControls);
+		mouseManager.unregisterMouseListener(readingControls);
+		bookReader.shutDown();
 
 		topLevelPanel.shutdown();
 
@@ -262,6 +298,7 @@ public class NaturalSpeechPlugin extends Plugin {
 				textToSpeech.loadShortenedPhrases();
 				break;
 
+			case ConfigKeys.NARRATOR_VOICE:
 			case ConfigKeys.PERSONAL_VOICE:
 			case ConfigKeys.GLOBAL_NPC_VOICE:
 			case ConfigKeys.SYSTEM_VOICE:
@@ -292,6 +329,16 @@ public class NaturalSpeechPlugin extends Plugin {
 		voiceID = VoiceID.fromIDString(voiceString);
 
 		switch (configKey) {
+			case ConfigKeys.NARRATOR_VOICE:
+				if (voiceID != null) {
+					log.debug("Setting voice for {} to {}", MagicUsernames.NARRATOR, voiceID);
+					voiceManager.setDefaultVoiceIDForUsername(MagicUsernames.NARRATOR, voiceID);
+				}
+				else {
+					log.debug("Invalid voice for {}, resetting voices.", MagicUsernames.NARRATOR);
+					voiceManager.resetForUsername(MagicUsernames.NARRATOR);
+				}
+				break;
 			case ConfigKeys.PERSONAL_VOICE:
 				if (voiceID != null) {
 					log.debug("Setting voice for {} to {}", MagicUsernames.LOCAL_USER, voiceID);
