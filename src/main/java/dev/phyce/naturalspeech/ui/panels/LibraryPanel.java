@@ -37,7 +37,7 @@ public class LibraryPanel extends PluginPanel {
 		titleLabel.setFont(new Font("Sans", Font.BOLD, 24));
 		titleLabel.setBorder(new EmptyBorder(1, 0, 1, 0));
 		add(titleLabel);
-		add(hintLabel("Books you open in the game are kept here, with every page you turned to."));
+		add(hintLabel("Books, letters and notes you open in the game are kept here, with every page you turned to."));
 
 		rows.setOpaque(false);
 		add(rows);
@@ -57,7 +57,7 @@ public class LibraryPanel extends PluginPanel {
 
 		List<BookLibrary.LibraryBook> books = library.listBooks();
 		if (books.isEmpty()) {
-			rows.add(hintLabel("No books yet. Open a book in the game and it shows up here."));
+			rows.add(hintLabel("Nothing yet. Open a book, letter or note in the game and it shows up here."));
 		}
 
 		String readingTitle = bookReader.getReadingTitle();

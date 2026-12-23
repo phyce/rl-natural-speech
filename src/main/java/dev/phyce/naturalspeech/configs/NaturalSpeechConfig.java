@@ -278,7 +278,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=18,
 		keyName=ConfigKeys.READ_BOOKS_ALOUD,
 		name="Read books aloud",
-		description="Start reading a book aloud when you open it",
+		description="Start reading a book, letter or note aloud when you open it",
 		section=generalSettingsSection
 	)
 	default boolean readBooksAloud() {
