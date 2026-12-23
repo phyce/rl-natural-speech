@@ -142,6 +142,10 @@ public class BookReader {
 	private int lastQueuedPage;
 	private int audiblePage;
 	private int sentPage;
+	@CheckForNull
+	private Fragment sentFragment;
+	@CheckForNull
+	private String finishedTitle;
 
 	@Inject
 	public BookReader(Client client, ClientThread clientThread, NaturalSpeechConfig config, TextToSpeech textToSpeech,
@@ -185,6 +189,8 @@ public class BookReader {
 
 	public void stop() {
 		pendingFragments.clear();
+		sentFragment = null;
+		finishedTitle = null;
 		textToSpeech.silenceQueue(MagicUsernames.BOOK);
 		if (readingTitle == null) return;
 
@@ -197,7 +203,9 @@ public class BookReader {
 		if (readingTitle == null) return;
 
 		int skippedPage = audiblePage;
+		Fragment ahead = sentFragment;
 		textToSpeech.silenceQueue(MagicUsernames.BOOK);
+		if (ahead != null && ahead.getPage() > skippedPage) pendingFragments.addFirst(ahead);
 		pendingFragments.removeIf(fragment -> fragment.getPage() <= skippedPage);
 		Fragment next = pendingFragments.peek();
 		if (next == null) {
@@ -266,6 +274,7 @@ public class BookReader {
 		sheetText = null;
 		sheetPage = NONE;
 		autoReadStarted = false;
+		finishedTitle = null;
 		clientThread.invokeAtTickEnd(this::refreshOpenBook);
 	}
 
@@ -340,6 +349,7 @@ public class BookReader {
 		}
 
 		sentPage = fragment.getPage();
+		sentFragment = fragment;
 		try {
 			textToSpeech.speak(voiceID, fragment.getText(), 0, MagicUsernames.BOOK);
 		} catch (RuntimeException e) {
@@ -349,6 +359,7 @@ public class BookReader {
 	}
 
 	private void finish() {
+		finishedTitle = readingTitle;
 		readingTitle = null;
 		readingVoice = null;
 		changed();
@@ -373,6 +384,9 @@ public class BookReader {
 
 		if (title.equals(readingTitle)) {
 			queuePagesFrom(lastQueuedPage + 1);
+		}
+		else if (title.equals(finishedTitle) && !library.getPages(title).tailMap(lastQueuedPage + 1).isEmpty()) {
+			play(title, lastQueuedPage + 1);
 		}
 		else if (!autoReadStarted && config.readBooksAloud()) {
 			autoReadStarted = true;

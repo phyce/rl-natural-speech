@@ -12,6 +12,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.ToIntFunction;
 import javax.annotation.CheckForNull;
@@ -28,6 +29,7 @@ public class Piper {
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final LinkedBlockingQueue<PiperTask> piperTaskQueue = new LinkedBlockingQueue<>();
+	private final ConcurrentLinkedQueue<PiperTask> unfinishedTasks = new ConcurrentLinkedQueue<>();
 	private boolean audioQueued = false;
 	private final AudioPlayer audioPlayer;
 
@@ -158,6 +160,8 @@ public class Piper {
 					}
 				}
 			}
+
+			unfinishedTasks.remove(task);
 		}
 	}
 
@@ -224,11 +228,14 @@ public class Piper {
 			clearQueue();
 		}
 
-		piperTaskQueue.add(new PiperTask(text, voiceID, volume, audioQueueName, generation, narration));
+		PiperTask task = new PiperTask(text, voiceID, volume, audioQueueName, generation, narration);
+		unfinishedTasks.add(task);
+		piperTaskQueue.add(task);
 	}
 
 	public void clearQueue() {
 		piperTaskQueue.clear();
+		unfinishedTasks.clear();
 		namedAudioQueueMap.values().forEach(audioQueue -> {
 			audioQueue.queue.clear();
 		});
@@ -236,6 +243,7 @@ public class Piper {
 
 	public void silenceQueue(String queueName) {
 		piperTaskQueue.removeIf(task -> queueName.equals(task.getAudioQueueName()));
+		unfinishedTasks.removeIf(task -> queueName.equals(task.getAudioQueueName()));
 		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
 		if (audioQueue != null) {
 			audioQueue.queue.clear();
@@ -252,7 +260,7 @@ public class Piper {
 	}
 
 	public int pendingAudioCount(String queueName) {
-		int total = (int) piperTaskQueue.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
+		int total = (int) unfinishedTasks.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
 		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
 		return audioQueue == null ? total : total + audioQueue.queue.size();
 	}

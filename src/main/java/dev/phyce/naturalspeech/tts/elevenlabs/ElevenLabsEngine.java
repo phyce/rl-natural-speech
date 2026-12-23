@@ -42,6 +42,7 @@ public class ElevenLabsEngine {
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final ConcurrentLinkedQueue<SpeechTask> taskQueue = new ConcurrentLinkedQueue<>();
+	private final ConcurrentLinkedQueue<SpeechTask> unfinishedTasks = new ConcurrentLinkedQueue<>();
 	private final AtomicReference<Call> activeCall = new AtomicReference<>();
 	private final AudioPlayer audioPlayer;
 	private final ExecutorService synthesisExecutor;
@@ -79,15 +80,28 @@ public class ElevenLabsEngine {
 		if (taskQueue.size() > MAX_PENDING_TASKS) {
 			log.info("Cleared ElevenLabs queue because queue size is too large. (more than {})", MAX_PENDING_TASKS);
 			taskQueue.clear();
+			unfinishedTasks.clear();
 		}
 
-		taskQueue.add(new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration));
+		SpeechTask task = new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration);
+		unfinishedTasks.add(task);
+		taskQueue.add(task);
 		synthesisExecutor.execute(this::processSpeechTask);
 	}
 
 	private void processSpeechTask() {
 		SpeechTask task = taskQueue.poll();
-		if (task == null || isStale(task)) return;
+		if (task == null) return;
+
+		try {
+			synthesizeAndQueue(task);
+		} finally {
+			unfinishedTasks.remove(task);
+		}
+	}
+
+	private void synthesizeAndQueue(SpeechTask task) {
+		if (isStale(task)) return;
 
 		byte[] audioClip = synthesize(task);
 		if (audioClip == null || audioClip.length == 0) return;
@@ -233,7 +247,7 @@ public class ElevenLabsEngine {
 	}
 
 	public int pendingAudioCount(String queueName) {
-		int total = (int) taskQueue.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
+		int total = (int) unfinishedTasks.stream().filter(task -> queueName.equals(task.getAudioQueueName())).count();
 		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
 		return audioQueue == null ? total : total + audioQueue.queue.size();
 	}
@@ -245,6 +259,7 @@ public class ElevenLabsEngine {
 
 	public void silenceQueue(String queueName) {
 		taskQueue.removeIf(task -> queueName.equals(task.getAudioQueueName()));
+		unfinishedTasks.removeIf(task -> queueName.equals(task.getAudioQueueName()));
 		AudioQueue audioQueue = namedAudioQueueMap.get(queueName);
 		if (audioQueue != null) {
 			audioQueue.queue.clear();
@@ -254,6 +269,7 @@ public class ElevenLabsEngine {
 
 	public void clearQueue() {
 		taskQueue.clear();
+		unfinishedTasks.clear();
 		namedAudioQueueMap.values().forEach(audioQueue -> audioQueue.queue.clear());
 	}
 
