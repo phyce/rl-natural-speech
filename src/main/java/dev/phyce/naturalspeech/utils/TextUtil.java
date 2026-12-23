@@ -56,7 +56,7 @@ public final class TextUtil {
 					continue;
 				}
 
-				if (token.matches(".*[,-;/]$") && currentFragment.length() > softLimit) {
+				if (token.matches(".*[,;/-]$") && currentFragment.length() > softLimit) {
 					fragments.add(currentFragment.toString().trim());
 					currentFragment.setLength(0);
 					continue;
@@ -72,6 +72,7 @@ public final class TextUtil {
 					fragments.add(currentFragment.toString().trim());
 					currentFragment.setLength(0);
 				}
+				if (currentFragment.length() > 0) currentFragment.append(' ');
 				currentFragment.append(token);
 			}
 
