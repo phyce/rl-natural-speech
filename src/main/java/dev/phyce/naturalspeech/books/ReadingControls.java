@@ -35,7 +35,8 @@ public class ReadingControls extends Overlay implements MouseListener {
 	private enum Control {
 		READ("Read aloud"),
 		STOP("Stop reading"),
-		NEXT_PAGE("Next page");
+		NEXT_PAGE("Next page"),
+		PLAY_PAGE("Play this page");
 
 		private final String label;
 
@@ -66,7 +67,9 @@ public class ReadingControls extends Overlay implements MouseListener {
 			return null;
 		}
 
-		List<Control> controls = bookReader.isReadingShown() ? List.of(Control.STOP, Control.NEXT_PAGE) : List.of(Control.READ);
+		List<Control> controls = bookReader.isReadingShown()
+			? List.of(Control.STOP, Control.NEXT_PAGE, Control.PLAY_PAGE)
+			: List.of(Control.READ, Control.PLAY_PAGE);
 		graphics.setFont(FontManager.getRunescapeFont());
 		FontMetrics metrics = graphics.getFontMetrics();
 		int height = metrics.getAscent() + PADDING * 2;
@@ -132,8 +135,20 @@ public class ReadingControls extends Overlay implements MouseListener {
 	}
 
 	private void press(Control control) {
-		if (control == Control.NEXT_PAGE) bookReader.skipPage();
-		else bookReader.toggleShownBook();
+		switch (control) {
+			case READ:
+				bookReader.readShownBookFromStart();
+				break;
+			case STOP:
+				bookReader.stop();
+				break;
+			case NEXT_PAGE:
+				bookReader.skipPage();
+				break;
+			case PLAY_PAGE:
+				bookReader.readFromShownPage();
+				break;
+		}
 	}
 
 	@CheckForNull

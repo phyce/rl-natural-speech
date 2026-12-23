@@ -39,6 +39,7 @@ public class BookCatalog {
 	private static final Pattern SENTENCE_END = Pattern.compile("[.!?\\n]+");
 	private static final int MINIMUM_PROBE_CHARACTERS = 24;
 	private static final int MAXIMUM_PROBES = 5;
+	private static final int PAGE_START_CHARACTERS = 40;
 
 	private final OkHttpClient httpClient;
 	private final Gson gson;
@@ -102,6 +103,33 @@ public class BookCatalog {
 		return book == null ? null : new CatalogMatch(book.getTitle(), book.numberedPages(), 1);
 	}
 
+	@CheckForNull
+	public CatalogPosition positionOf(String title, String shownText) {
+		CatalogBook book = null;
+		for (CatalogBook candidate : books) {
+			if (candidate.getTitle().equals(title)) {
+				book = candidate;
+				break;
+			}
+		}
+		if (book == null) return null;
+
+		List<String> probes = new ArrayList<>();
+		String shownStart = normalize(shownText);
+		probes.add(shownStart.substring(0, Math.min(PAGE_START_CHARACTERS, shownStart.length())));
+		for (String sentence : SENTENCE_END.split(shownText)) probes.add(normalize(sentence));
+
+		for (String probe : probes) {
+			if (probe.length() < MINIMUM_PROBE_CHARACTERS) continue;
+
+			for (int index = 0; index < book.getPages().size(); index++) {
+				int offset = normalize(book.getPages().get(index)).indexOf(probe);
+				if (offset >= 0) return new CatalogPosition(index + 1, offset);
+			}
+		}
+		return null;
+	}
+
 	private boolean isOutdated(Filepath file) {
 		if (!file.exists()) return true;
 
@@ -163,13 +191,19 @@ public class BookCatalog {
 		return true;
 	}
 
-	private static String normalize(String text) {
+	static String normalize(String text) {
 		StringBuilder normalized = new StringBuilder(text.length());
 		for (int index = 0; index < text.length(); index++) {
 			char character = text.charAt(index);
 			if (Character.isLetterOrDigit(character)) normalized.append(Character.toLowerCase(character));
 		}
 		return normalized.toString();
+	}
+
+	@Value
+	public static class CatalogPosition {
+		int page;
+		int offset;
 	}
 
 	@Value

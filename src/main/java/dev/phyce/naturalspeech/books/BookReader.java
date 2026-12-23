@@ -136,6 +136,8 @@ public class BookReader {
 	private int sheetPage = NONE;
 	private boolean autoReadStarted;
 	private boolean shownFromCatalog;
+	@CheckForNull
+	private String searchedText;
 
 	@CheckForNull
 	private volatile String readingTitle;
@@ -220,12 +222,29 @@ public class BookReader {
 		sentPage = next.getPage();
 	}
 
-	public void toggleShownBook() {
+	public void readShownBookFromStart() {
 		String title = shownTitle;
-		if (title == null || shownPages.isEmpty()) return;
+		if (title != null) playFromStart(title);
+	}
 
-		if (title.equals(readingTitle)) stop();
-		else play(title, firstShownPage());
+	public void readFromShownPage() {
+		String title = shownTitle;
+		ReadableInterface readable = openReadable;
+		if (title == null || readable == null || shownPages.isEmpty()) return;
+
+		if (!shownFromCatalog) {
+			play(title, shownPageNumber(readable));
+			return;
+		}
+
+		BookCatalog.CatalogPosition position = catalog.positionOf(title, visibleText(readable));
+		if (position == null) {
+			playFromStart(title);
+			return;
+		}
+
+		play(title, position.getPage());
+		dropBefore(position.getPage(), position.getOffset());
 	}
 
 	@CheckForNull
@@ -278,6 +297,7 @@ public class BookReader {
 		sheetPage = NONE;
 		autoReadStarted = false;
 		shownFromCatalog = false;
+		searchedText = null;
 		finishedTitle = null;
 		clientThread.invokeAtTickEnd(this::refreshOpenBook);
 	}
@@ -340,6 +360,42 @@ public class BookReader {
 		return TextUtil.splitClauses(text);
 	}
 
+	private void dropBefore(int page, int offset) {
+		int dropped = 0;
+		while (pendingFragments.size() > 1) {
+			Fragment first = pendingFragments.peek();
+			if (first.getPage() != page) return;
+
+			int length = BookCatalog.normalize(first.getText()).length();
+			if (dropped + length > offset) return;
+
+			dropped += length;
+			pendingFragments.poll();
+		}
+	}
+
+	private int shownPageNumber(ReadableInterface readable) {
+		List<Integer> pageComponents = readable.getPageComponents();
+		for (int index = 0; index < pageComponents.size(); index++) {
+			StringBuilder text = new StringBuilder();
+			appendTree(text, client.getWidget(pageComponents.get(index)), false);
+			if (text.length() > 0) return index + 1;
+		}
+		return firstShownPage();
+	}
+
+	private String visibleText(ReadableInterface readable) {
+		List<Integer> pageComponents = readable.getPageComponents();
+		if (pageComponents.isEmpty()) return String.join("\n", readPages(readable).values());
+
+		StringBuilder text = new StringBuilder();
+		for (int component : pageComponents) {
+			appendTree(text, client.getWidget(component), false);
+			text.append('\n');
+		}
+		return text.toString();
+	}
+
 	private void feed() {
 		VoiceID voiceID = readingVoice;
 		if (readingTitle == null || voiceID == null) return;
@@ -376,8 +432,10 @@ public class BookReader {
 		Map<Integer, String> pages = readPages(readable);
 		if (pages.isEmpty() || shownFromCatalog) return;
 
-		if (shownTitle == null) {
-			BookCatalog.CatalogMatch match = catalog.find(String.join("\n", pages.values()));
+		String shownText = String.join("\n", pages.values());
+		if (!shownText.equals(searchedText)) {
+			searchedText = shownText;
+			BookCatalog.CatalogMatch match = catalog.find(shownText);
 			if (match != null) {
 				showCatalogBook(match);
 				return;
@@ -408,6 +466,7 @@ public class BookReader {
 
 	private void showCatalogBook(BookCatalog.CatalogMatch match) {
 		String title = match.getTitle();
+		boolean readingEarlierPages = shownTitle != null && shownTitle.equals(readingTitle);
 		shownFromCatalog = true;
 		shownTitle = title;
 		shownPages = new TreeMap<>(match.getPages().tailMap(match.getFirstPage()));
@@ -416,7 +475,7 @@ public class BookReader {
 		if (title.equals(readingTitle)) {
 			queuePagesFrom(lastQueuedPage + 1);
 		}
-		else if (!autoReadStarted && config.readBooksAloud()) {
+		else if (readingEarlierPages || (!autoReadStarted && config.readBooksAloud())) {
 			autoReadStarted = true;
 			play(title, match.getFirstPage());
 		}
