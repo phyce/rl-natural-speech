@@ -21,5 +21,6 @@ public class AudioQueue {
 	public static class AudioTask {
 		byte[] audioClip;
 		float volume;
+		boolean narration;
 	}
 }

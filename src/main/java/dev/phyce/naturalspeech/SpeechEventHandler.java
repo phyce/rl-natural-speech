@@ -266,7 +266,7 @@ public class SpeechEventHandler {
 					log.debug("Voice Selection ran out of options for a message box. No suitable active voice found.");
 					return;
 				}
-				textToSpeech.speak(voiceID, text, 0, MagicUsernames.DIALOG);
+				textToSpeech.speakNarration(voiceID, text, MagicUsernames.DIALOG);
 			});
 		}
 	}

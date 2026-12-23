@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.annotation.CheckForNull;
 import lombok.Getter;
@@ -62,6 +63,8 @@ public class TextToSpeech {
 	private Map<String, String> shortenedPhrases;
 
 	private static final String COMMON_ABBREVIATIONS_RESOURCE = "common_abbreviations.txt";
+
+	private static final Set<String> NARRATION_QUEUES = Set.of(MagicUsernames.NARRATOR, MagicUsernames.BOOK);
 
 	private final Map<String, AtomicInteger> queueGenerations =
 		Map.of(MagicUsernames.DIALOG, new AtomicInteger(), MagicUsernames.BOOK, new AtomicInteger());
@@ -97,7 +100,8 @@ public class TextToSpeech {
 		this.elevenLabsErrorNotice = elevenLabsErrorNotice;
 		this.httpClient = httpClient;
 		this.gson = gson;
-		this.playbackGate = new PlaybackGate(config::sequentialPlaybackEnabled, config::sequentialPlaybackQueueSize);
+		this.playbackGate = new PlaybackGate(config::sequentialPlaybackEnabled, config::sequentialPlaybackQueueSize,
+			config::muteOthersDuringNarration, config::othersVolumeDuringNarration);
 
 		loadModelConfig();
 	}
@@ -165,6 +169,16 @@ public class TextToSpeech {
 
 	public void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speak(voiceID, text, distance, volumeBoostPercent, audioQueueName, NARRATION_QUEUES.contains(audioQueueName));
+	}
+
+	public void speakNarration(VoiceID voiceID, String text, String audioQueueName)
+		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speak(voiceID, text, 0, 0, audioQueueName, true);
+	}
+
+	private void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName, boolean narration)
+		throws ModelLocalUnavailableException, PiperNotActiveException {
 		assert distance >= 0;
 		try {
 			boolean isElevenLabs = voiceID.getEngine() == SpeechEngine.ELEVENLABS;
@@ -187,7 +201,7 @@ public class TextToSpeech {
 
 			if (isElevenLabs) {
 				ElevenLabsEngine engine = elevenLabsEngine;
-				if (engine != null) engine.speak(text, voiceID, volume, audioQueueName, generation);
+				if (engine != null) engine.speak(text, voiceID, volume, audioQueueName, generation, narration);
 				return;
 			}
 
@@ -196,7 +210,7 @@ public class TextToSpeech {
 
 			List<String> fragments = queued || MagicUsernames.BOOK.equals(audioQueueName) ? List.of(text) : splitSentence(text);
 			for (String sentence : fragments) {
-				piper.speak(sentence, voiceID, volume, audioQueueName, generation);
+				piper.speak(sentence, voiceID, volume, audioQueueName, generation, narration);
 			}
 		} catch (IOException e) {
 			throw new RuntimeException("Error loading " + voiceID, e);

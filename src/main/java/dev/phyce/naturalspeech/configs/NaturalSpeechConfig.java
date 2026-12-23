@@ -23,6 +23,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String NARRATOR_VOICE = "narratorVoice";
 		public static final String NARRATE_EXAMINE = "narrateExamine";
 		public static final String READ_BOOKS_ALOUD = "readBooksAloud";
+		public static final String MUTE_OTHERS_DURING_NARRATION = "muteOthersDuringNarration";
+		public static final String OTHERS_VOLUME_DURING_NARRATION = "othersVolumeDuringNarration";
 		public static final String AUTO_START = "autoStart";
 		public static final String DISTANCE_FADE = "distanceFade";
 		public static final String MASTER_VOLUME = "masterVolume";
@@ -263,35 +265,66 @@ public interface NaturalSpeechConfig extends Config {
 		return 100;
 	}
 
+	//</editor-fold>
+
+	@ConfigSection(
+		name="Narrator",
+		description="Narrator settings",
+		position=2
+	)
+	String narratorSection = "narratorSection";
+
 	@ConfigItem(
-		position=17,
+		position=0,
 		keyName=ConfigKeys.NARRATE_EXAMINE,
 		name="Narrate examine text",
 		description="Read examine text in the narrator voice instead of yours",
-		section=generalSettingsSection
+		section=narratorSection
 	)
 	default boolean narrateExamine() {
 		return false;
 	}
 
 	@ConfigItem(
-		position=18,
+		position=1,
 		keyName=ConfigKeys.READ_BOOKS_ALOUD,
 		name="Read books aloud",
 		description="Start reading a book, letter or note aloud when you open it",
-		section=generalSettingsSection
+		section=narratorSection
 	)
 	default boolean readBooksAloud() {
 		return false;
 	}
 
-	//</editor-fold>
+	@ConfigItem(
+		position=2,
+		keyName=ConfigKeys.MUTE_OTHERS_DURING_NARRATION,
+		name="Mute other voices",
+		description="Mute every other voice while the narrator talks",
+		section=narratorSection
+	)
+	default boolean muteOthersDuringNarration() {
+		return false;
+	}
+
+	@ConfigItem(
+		position=3,
+		keyName=ConfigKeys.OTHERS_VOLUME_DURING_NARRATION,
+		name="Other voices volume",
+		description="Volume of other voices while the narrator talks, if not muted",
+		section=narratorSection
+	)
+	@Units(Units.PERCENT)
+	@Range(min=0, max=100)
+	default int othersVolumeDuringNarration() {
+		return 30;
+	}
 
 	//<editor-fold desc="> Speech Generation Settings">
 	@ConfigSection(
 		name=ConfigKeys.SPEECH_GENERATION,
 		description="Settings to choose which messages should be played",
-		position=2
+		position=3
 	)
 	String ttsOptionsSection = "ttsOptionsSection";
 
@@ -487,7 +520,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="Mute",
 		description="Change mute settings here",
-		position=3
+		position=4
 	)
 	String muteOptionsSection = "muteOptionsSection";
 
@@ -589,7 +622,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="Other",
 		description="Other settings",
-		position=5
+		position=6
 	)
 	String otherOptionsSection = "otherOptionsSection";
 
@@ -636,7 +669,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="ElevenLabs",
 		description="ElevenLabs settings",
-		position=4
+		position=5
 	)
 	String elevenLabsSection = "elevenLabsSection";
 

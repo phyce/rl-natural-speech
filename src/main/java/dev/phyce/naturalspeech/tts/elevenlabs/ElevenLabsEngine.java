@@ -43,7 +43,7 @@ public class ElevenLabsEngine {
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final ConcurrentLinkedQueue<SpeechTask> taskQueue = new ConcurrentLinkedQueue<>();
 	private final AtomicReference<Call> activeCall = new AtomicReference<>();
-	private final AudioPlayer audioPlayer = new AudioPlayer();
+	private final AudioPlayer audioPlayer;
 	private final ExecutorService synthesisExecutor;
 	private final ExecutorService playbackExecutor;
 
@@ -65,6 +65,7 @@ public class ElevenLabsEngine {
 		this.config = config;
 		this.cache = cache;
 		this.playbackGate = playbackGate;
+		this.audioPlayer = new AudioPlayer(playbackGate);
 		this.currentGeneration = currentGeneration;
 		this.errorNotice = errorNotice;
 
@@ -74,13 +75,13 @@ public class ElevenLabsEngine {
 			new ThreadFactoryBuilder().setNameFormat("ElevenLabs AudioPlayer %d").setDaemon(true).build());
 	}
 
-	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation) {
+	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration) {
 		if (taskQueue.size() > MAX_PENDING_TASKS) {
 			log.info("Cleared ElevenLabs queue because queue size is too large. (more than {})", MAX_PENDING_TASKS);
 			taskQueue.clear();
 		}
 
-		taskQueue.add(new SpeechTask(text, voiceID, volume, audioQueueName, generation));
+		taskQueue.add(new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration));
 		synthesisExecutor.execute(this::processSpeechTask);
 	}
 
@@ -99,7 +100,7 @@ public class ElevenLabsEngine {
 
 		AudioQueue audioQueue =
 			namedAudioQueueMap.computeIfAbsent(task.getAudioQueueName(), audioQueueName -> new AudioQueue());
-		audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume()));
+		audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume(), task.isNarration()));
 		startPlayback(task.getAudioQueueName(), audioQueue);
 	}
 
@@ -213,7 +214,7 @@ public class ElevenLabsEngine {
 							return;
 						}
 					}
-					audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName);
+					audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName, task.isNarration());
 				}
 			}
 		});
@@ -274,5 +275,6 @@ public class ElevenLabsEngine {
 		float volume;
 		String audioQueueName;
 		int generation;
+		boolean narration;
 	}
 }

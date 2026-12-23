@@ -68,7 +68,7 @@ public class Piper {
 		this.playbackGate = playbackGate;
 		this.lengthScale = lengthScale;
 
-		audioPlayer = new AudioPlayer();
+		audioPlayer = new AudioPlayer(playbackGate);
 
 		startMore(instanceCount);
 
@@ -150,7 +150,7 @@ public class Piper {
 						}
 						AudioQueue audioQueue =
 							namedAudioQueueMap.computeIfAbsent(task.audioQueueName, audioQueueName -> new AudioQueue());
-						audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume()));
+						audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume(), task.isNarration()));
 
 						signalAudioQueued();
 
@@ -188,7 +188,7 @@ public class Piper {
 								try (PlaybackGate.Hold ignored = playbackGate.acquire(queueName)) {
 									task = audioQueue.queue.poll();
 									if (task != null) {
-										audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName);
+										audioPlayer.playClip(task.getAudioClip(), task.getVolume(), queueName, task.isNarration());
 									}
 								}
 							} while (task != null);
@@ -211,10 +211,10 @@ public class Piper {
 	}
 
 	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName) throws IOException {
-		speak(text, voiceID, volume, audioQueueName, -1);
+		speak(text, voiceID, volume, audioQueueName, -1, false);
 	}
 
-	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation) throws IOException {
+	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration) throws IOException {
 		if (countAlive() == 0) {
 			throw new IOException("No active PiperProcess instances running for " + voiceID.getModelName());
 		}
@@ -224,7 +224,7 @@ public class Piper {
 			clearQueue();
 		}
 
-		piperTaskQueue.add(new PiperTask(text, voiceID, volume, audioQueueName, generation));
+		piperTaskQueue.add(new PiperTask(text, voiceID, volume, audioQueueName, generation, narration));
 	}
 
 	public void clearQueue() {
@@ -340,6 +340,7 @@ public class Piper {
 		float volume;
 		String audioQueueName;
 		int generation;
+		boolean narration;
 	}
 
 	public interface PiperProcessLifetimeListener {
