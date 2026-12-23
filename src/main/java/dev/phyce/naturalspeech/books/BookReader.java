@@ -116,6 +116,7 @@ public class BookReader {
 	private final TextToSpeech textToSpeech;
 	private final VoiceManager voiceManager;
 	private final BookLibrary library;
+	private final BookCatalog catalog;
 	private final ClientThread clientThread;
 	private final Deque<Fragment> pendingFragments = new ArrayDeque<>();
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -134,6 +135,7 @@ public class BookReader {
 	private String sheetText;
 	private int sheetPage = NONE;
 	private boolean autoReadStarted;
+	private boolean shownFromCatalog;
 
 	@CheckForNull
 	private volatile String readingTitle;
@@ -149,13 +151,14 @@ public class BookReader {
 
 	@Inject
 	public BookReader(Client client, ClientThread clientThread, NaturalSpeechConfig config, TextToSpeech textToSpeech,
-					  VoiceManager voiceManager, BookLibrary library) {
+					  VoiceManager voiceManager, BookLibrary library, BookCatalog catalog) {
 		this.client = client;
 		this.clientThread = clientThread;
 		this.config = config;
 		this.textToSpeech = textToSpeech;
 		this.voiceManager = voiceManager;
 		this.library = library;
+		this.catalog = catalog;
 	}
 
 	@CheckForNull
@@ -274,6 +277,7 @@ public class BookReader {
 		sheetText = null;
 		sheetPage = NONE;
 		autoReadStarted = false;
+		shownFromCatalog = false;
 		finishedTitle = null;
 		clientThread.invokeAtTickEnd(this::refreshOpenBook);
 	}
@@ -370,7 +374,15 @@ public class BookReader {
 		if (readable == null) return;
 
 		Map<Integer, String> pages = readPages(readable);
-		if (pages.isEmpty()) return;
+		if (pages.isEmpty() || shownFromCatalog) return;
+
+		if (shownTitle == null) {
+			BookCatalog.CatalogMatch match = catalog.find(String.join("\n", pages.values()));
+			if (match != null) {
+				showCatalogBook(match);
+				return;
+			}
+		}
 
 		String title = shownTitle != null ? shownTitle : titleOf(readable, pages);
 		if (title.isEmpty()) return;
@@ -391,6 +403,22 @@ public class BookReader {
 		else if (!autoReadStarted && config.readBooksAloud()) {
 			autoReadStarted = true;
 			play(title, firstShownPage());
+		}
+	}
+
+	private void showCatalogBook(BookCatalog.CatalogMatch match) {
+		String title = match.getTitle();
+		shownFromCatalog = true;
+		shownTitle = title;
+		shownPages = new TreeMap<>(match.getPages().tailMap(match.getFirstPage()));
+		library.setPages(title, match.getPages());
+
+		if (title.equals(readingTitle)) {
+			queuePagesFrom(lastQueuedPage + 1);
+		}
+		else if (!autoReadStarted && config.readBooksAloud()) {
+			autoReadStarted = true;
+			play(title, match.getFirstPage());
 		}
 	}
 

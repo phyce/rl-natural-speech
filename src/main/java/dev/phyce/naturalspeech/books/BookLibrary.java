@@ -73,6 +73,18 @@ public class BookLibrary {
 		notifyListeners();
 	}
 
+	public void setPages(String title, Map<Integer, String> pages) {
+		synchronized (this) {
+			TreeMap<Integer, String> previous = books.remove(title);
+			TreeMap<Integer, String> book = new TreeMap<>(pages);
+			books.put(title, book);
+			if (book.equals(previous)) return;
+
+			save();
+		}
+		notifyListeners();
+	}
+
 	public synchronized TreeMap<Integer, String> getPages(String title) {
 		TreeMap<Integer, String> book = books.get(title);
 		return book == null ? new TreeMap<>() : new TreeMap<>(book);

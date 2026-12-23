@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger;
 import com.google.inject.Binder;
 import com.google.inject.Inject;
 import com.google.inject.Provides;
+import dev.phyce.naturalspeech.books.BookCatalog;
 import dev.phyce.naturalspeech.books.BookLibrary;
 import dev.phyce.naturalspeech.books.BookReader;
 import dev.phyce.naturalspeech.books.ReadingControls;
@@ -174,6 +175,7 @@ public class NaturalSpeechPlugin extends Plugin {
 
 		try {
 			bookLibrary.load(getPluginDirectory());
+			injector.getInstance(BookCatalog.class).load(getPluginDirectory());
 		} catch (IOException e) {
 			log.error("Failed to open the book library directory", e);
 		}
