@@ -11,7 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 @Singleton
 public class MessageDuplicateSuppressor {
 
-	private static final long WINDOW_MS = 5000;
+	private static final long WINDOW_MS = 7000;
 
 	private final NaturalSpeechConfig config;
 	private final Map<String, Entry> lastBySource = new HashMap<>();
