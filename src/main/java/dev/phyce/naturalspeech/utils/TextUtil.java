@@ -9,7 +9,26 @@ import java.util.regex.Pattern;
 import net.runelite.client.util.Text;
 
 public final class TextUtil {
+	private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?]|[.!?][\"'\u2019\u201d)\\]])\\s+");
 	private static final Pattern CLAUSE_BREAK = Pattern.compile("(?<=[.!?,;:]|[.!?,;:][\"'\u2019\u201d)\\]])\\s+");
+
+	public static List<String> groupSentences(String text, int maxCharacters) {
+		List<String> pieces = new ArrayList<>();
+		StringBuilder piece = new StringBuilder();
+		for (String sentence : SENTENCE_BREAK.split(text.trim())) {
+			if (sentence.isBlank()) continue;
+
+			String trimmed = sentence.trim();
+			if (piece.length() > 0 && piece.length() + 1 + trimmed.length() > maxCharacters) {
+				pieces.add(piece.toString());
+				piece.setLength(0);
+			}
+			if (piece.length() > 0) piece.append(' ');
+			piece.append(trimmed);
+		}
+		if (piece.length() > 0) pieces.add(piece.toString());
+		return pieces;
+	}
 
 	public static List<String> splitClauses(String text) {
 		List<String> clauses = new ArrayList<>();

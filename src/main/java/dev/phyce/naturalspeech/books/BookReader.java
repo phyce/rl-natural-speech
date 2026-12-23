@@ -3,6 +3,7 @@ package dev.phyce.naturalspeech.books;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
+import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
 import dev.phyce.naturalspeech.tts.MagicUsernames;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
@@ -46,6 +47,7 @@ public class BookReader {
 	private static final int MAX_COMPONENTS = 1024;
 	private static final int TITLE_WORDS = 6;
 	private static final int CLICKED_NAME_TICKS = 50;
+	private static final int ELEVENLABS_PIECE_CHARACTERS = 300;
 	private static final Set<String> READ_OPTIONS = Set.of("Read", "Look-at", "Look", "Study", "Inspect");
 
 	private static final Map<Integer, ReadableInterface> READABLE_INTERFACES = readableInterfaces(
@@ -308,14 +310,21 @@ public class BookReader {
 
 	private void queuePagesFrom(int fromPage) {
 		String title = readingTitle;
-		if (title == null) return;
+		VoiceID voiceID = readingVoice;
+		if (title == null || voiceID == null) return;
 
 		for (Map.Entry<Integer, String> page : library.getPages(title).tailMap(fromPage).entrySet()) {
-			for (String clause : TextUtil.splitClauses(page.getValue())) {
-				pendingFragments.add(new Fragment(page.getKey(), clause));
+			for (String piece : piecesOf(page.getValue(), voiceID)) {
+				pendingFragments.add(new Fragment(page.getKey(), piece));
 			}
 			lastQueuedPage = page.getKey();
 		}
+	}
+
+	private static List<String> piecesOf(String text, VoiceID voiceID) {
+		if (voiceID.getEngine() == SpeechEngine.ELEVENLABS) return TextUtil.groupSentences(text, ELEVENLABS_PIECE_CHARACTERS);
+
+		return TextUtil.splitClauses(text);
 	}
 
 	private void feed() {
