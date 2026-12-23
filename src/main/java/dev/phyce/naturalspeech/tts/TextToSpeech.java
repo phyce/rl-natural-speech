@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.annotation.CheckForNull;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -62,7 +63,8 @@ public class TextToSpeech {
 
 	private static final String COMMON_ABBREVIATIONS_RESOURCE = "common_abbreviations.txt";
 
-	private final java.util.concurrent.atomic.AtomicInteger dialogGen = new java.util.concurrent.atomic.AtomicInteger(0);
+	private final Map<String, AtomicInteger> queueGenerations =
+		Map.of(MagicUsernames.DIALOG, new AtomicInteger(), MagicUsernames.BOOK, new AtomicInteger());
 	private final PlaybackGate playbackGate;
 	@Getter
 	private ModelConfig modelConfig;
@@ -180,7 +182,7 @@ public class TextToSpeech {
 				return;
 			}
 
-			int generation = MagicUsernames.DIALOG.equals(audioQueueName) ? dialogGen.get() : -1;
+			int generation = currentGeneration(audioQueueName);
 			float volume = getVolumeWithDistance(distance, volumeBoostPercent);
 
 			if (isElevenLabs) {
@@ -192,7 +194,7 @@ public class TextToSpeech {
 			Piper piper = pipers.get(voiceID.modelName);
 			if (piper == null) return;
 
-			List<String> fragments = queued ? List.of(text) : splitSentence(text);
+			List<String> fragments = queued || MagicUsernames.BOOK.equals(audioQueueName) ? List.of(text) : splitSentence(text);
 			for (String sentence : fragments) {
 				piper.speak(sentence, voiceID, volume, audioQueueName, generation);
 			}
@@ -274,9 +276,8 @@ public class TextToSpeech {
 	}
 
 	public void silenceQueue(String queueName) {
-		if (MagicUsernames.DIALOG.equals(queueName)) {
-			dialogGen.incrementAndGet();
-		}
+		AtomicInteger generation = queueGenerations.get(queueName);
+		if (generation != null) generation.incrementAndGet();
 		for (Piper piper : pipers.values()) {
 			piper.silenceQueue(queueName);
 		}
@@ -284,6 +285,11 @@ public class TextToSpeech {
 		if (engine != null) {
 			engine.silenceQueue(queueName);
 		}
+	}
+
+	private int currentGeneration(String queueName) {
+		AtomicInteger generation = queueGenerations.get(queueName);
+		return generation == null ? -1 : generation.get();
 	}
 
 	public void clearAllAudioQueues() {
@@ -369,7 +375,7 @@ public class TextToSpeech {
 			modelLocal,
 			runtimeConfig.getPiperPath(),
 			modelConfig.getModelProcessCount(modelLocal.getModelName()),
-			dialogGen::get,
+			this::currentGeneration,
 			playbackGate,
 			SpeechSpeed.piperLengthScale(gson, fixedDurationRatio, modelLocal.getOnnxMetadata(), config.speechSpeed())
 		);
@@ -487,7 +493,7 @@ public class TextToSpeech {
 		if (elevenLabsEngine == null) {
 			ElevenLabsCache cache = new ElevenLabsCache(elevenLabsCacheDirectory, config);
 			elevenLabsErrorNotice.reset();
-			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, dialogGen::get,
+			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, this::currentGeneration,
 				elevenLabsErrorNotice);
 			triggerOnElevenLabsStart();
 		}

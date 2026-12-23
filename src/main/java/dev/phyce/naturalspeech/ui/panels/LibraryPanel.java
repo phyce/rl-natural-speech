@@ -89,11 +89,21 @@ public class LibraryPanel extends PluginPanel {
 			else bookReader.playFromStart(book.getTitle());
 		}));
 
+		JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 4));
+		buttons.setOpaque(false);
+		buttons.add(playButton);
+		if (reading) {
+			JButton nextPageButton = new JButton("Next page");
+			nextPageButton.setMargin(new Insets(2, 6, 2, 6));
+			nextPageButton.addActionListener(event -> clientThread.invokeLater(bookReader::skipPage));
+			buttons.add(nextPageButton);
+		}
+
 		JPanel row = new JPanel(new BorderLayout(6, 0));
 		row.setBorder(new EmptyBorder(6, 6, 6, 6));
 		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		row.add(text, BorderLayout.CENTER);
-		row.add(playButton, BorderLayout.EAST);
+		row.add(buttons, BorderLayout.EAST);
 		return row;
 	}
 

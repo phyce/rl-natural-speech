@@ -7,7 +7,7 @@ import com.google.inject.Inject;
 import com.google.inject.Provides;
 import dev.phyce.naturalspeech.books.BookLibrary;
 import dev.phyce.naturalspeech.books.BookReader;
-import dev.phyce.naturalspeech.books.ReadAloudButton;
+import dev.phyce.naturalspeech.books.ReadingControls;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
@@ -83,7 +83,7 @@ public class NaturalSpeechPlugin extends Plugin {
 	private CommandExecutedEventHandler commandExecutedEventHandler;
 	private BookLibrary bookLibrary;
 	private BookReader bookReader;
-	private ReadAloudButton readAloudButton;
+	private ReadingControls readingControls;
 
 	//</editor-fold>
 
@@ -137,7 +137,7 @@ public class NaturalSpeechPlugin extends Plugin {
 		commandExecutedEventHandler = injector.getInstance(CommandExecutedEventHandler.class);
 		bookLibrary = injector.getInstance(BookLibrary.class);
 		bookReader = injector.getInstance(BookReader.class);
-		readAloudButton = injector.getInstance(ReadAloudButton.class);
+		readingControls = injector.getInstance(ReadingControls.class);
 
 		// registers to eventbus, make sure to unregister on shutdown()
 		eventBus.register(speechEventHandler);
@@ -146,8 +146,8 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.register(spamFilterPluglet);
 		eventBus.register(chatFilterPluglet);
 		eventBus.register(bookReader);
-		overlayManager.add(readAloudButton);
-		mouseManager.registerMouseListener(readAloudButton);
+		overlayManager.add(readingControls);
+		mouseManager.registerMouseListener(readingControls);
 
 		// Build panel and navButton
 		{
@@ -202,8 +202,8 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.unregister(spamFilterPluglet);
 		eventBus.unregister(chatFilterPluglet);
 		eventBus.unregister(bookReader);
-		overlayManager.remove(readAloudButton);
-		mouseManager.unregisterMouseListener(readAloudButton);
+		overlayManager.remove(readingControls);
+		mouseManager.unregisterMouseListener(readingControls);
 		bookReader.shutDown();
 
 		topLevelPanel.shutdown();

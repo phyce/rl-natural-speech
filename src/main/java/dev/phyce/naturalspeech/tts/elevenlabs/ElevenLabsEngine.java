@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.IntSupplier;
+import java.util.function.ToIntFunction;
 import javax.annotation.CheckForNull;
 import lombok.Getter;
 import lombok.Value;
@@ -52,12 +52,12 @@ public class ElevenLabsEngine {
 	private final NaturalSpeechConfig config;
 	private final ElevenLabsCache cache;
 	private final PlaybackGate playbackGate;
-	private final IntSupplier dialogGenSupplier;
+	private final ToIntFunction<String> currentGeneration;
 	private final ElevenLabsErrorNotice errorNotice;
 	private volatile long pausedUntilMillis = 0;
 
 	public ElevenLabsEngine(OkHttpClient httpClient, Gson gson, NaturalSpeechConfig config, ElevenLabsCache cache,
-							PlaybackGate playbackGate, IntSupplier dialogGenSupplier, ElevenLabsErrorNotice errorNotice) {
+							PlaybackGate playbackGate, ToIntFunction<String> currentGeneration, ElevenLabsErrorNotice errorNotice) {
 		this.httpClient = httpClient.newBuilder()
 			.readTimeout(30, TimeUnit.SECONDS)
 			.build();
@@ -65,7 +65,7 @@ public class ElevenLabsEngine {
 		this.config = config;
 		this.cache = cache;
 		this.playbackGate = playbackGate;
-		this.dialogGenSupplier = dialogGenSupplier;
+		this.currentGeneration = currentGeneration;
 		this.errorNotice = errorNotice;
 
 		synthesisExecutor = Executors.newSingleThreadExecutor(
@@ -93,7 +93,7 @@ public class ElevenLabsEngine {
 
 		if (isStale(task)) {
 			log.trace("Dropping stale audio for {} (gen {} != current {})",
-				task.getAudioQueueName(), task.getGeneration(), dialogGenSupplier.getAsInt());
+				task.getAudioQueueName(), task.getGeneration(), currentGeneration.applyAsInt(task.getAudioQueueName()));
 			return;
 		}
 
@@ -104,7 +104,7 @@ public class ElevenLabsEngine {
 	}
 
 	private boolean isStale(SpeechTask task) {
-		return task.getGeneration() >= 0 && task.getGeneration() != dialogGenSupplier.getAsInt();
+		return task.getGeneration() >= 0 && task.getGeneration() != currentGeneration.applyAsInt(task.getAudioQueueName());
 	}
 
 	@CheckForNull

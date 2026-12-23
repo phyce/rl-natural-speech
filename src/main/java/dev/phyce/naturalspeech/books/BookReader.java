@@ -115,7 +115,7 @@ public class BookReader {
 	private final VoiceManager voiceManager;
 	private final BookLibrary library;
 	private final ClientThread clientThread;
-	private final Deque<String> pendingFragments = new ArrayDeque<>();
+	private final Deque<Fragment> pendingFragments = new ArrayDeque<>();
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
 	@CheckForNull
@@ -138,6 +138,8 @@ public class BookReader {
 	@CheckForNull
 	private VoiceID readingVoice;
 	private int lastQueuedPage;
+	private int audiblePage;
+	private int sentPage;
 
 	@Inject
 	public BookReader(Client client, ClientThread clientThread, NaturalSpeechConfig config, TextToSpeech textToSpeech,
@@ -187,6 +189,22 @@ public class BookReader {
 		readingTitle = null;
 		readingVoice = null;
 		changed();
+	}
+
+	public void skipPage() {
+		if (readingTitle == null) return;
+
+		int skippedPage = audiblePage;
+		textToSpeech.silenceQueue(MagicUsernames.BOOK);
+		pendingFragments.removeIf(fragment -> fragment.getPage() <= skippedPage);
+		Fragment next = pendingFragments.peek();
+		if (next == null) {
+			stop();
+			return;
+		}
+
+		audiblePage = next.getPage();
+		sentPage = next.getPage();
 	}
 
 	public void toggleShownBook() {
@@ -282,6 +300,9 @@ public class BookReader {
 		readingVoice = voiceID;
 		lastQueuedPage = fromPage;
 		queuePagesFrom(fromPage);
+		Fragment first = pendingFragments.peek();
+		audiblePage = first == null ? fromPage : first.getPage();
+		sentPage = audiblePage;
 		changed();
 	}
 
@@ -290,7 +311,9 @@ public class BookReader {
 		if (title == null) return;
 
 		for (Map.Entry<Integer, String> page : library.getPages(title).tailMap(fromPage).entrySet()) {
-			pendingFragments.addAll(TextUtil.splitSentence(page.getValue()));
+			for (String clause : TextUtil.splitClauses(page.getValue())) {
+				pendingFragments.add(new Fragment(page.getKey(), clause));
+			}
 			lastQueuedPage = page.getKey();
 		}
 	}
@@ -300,14 +323,16 @@ public class BookReader {
 		if (readingTitle == null || voiceID == null) return;
 		if (textToSpeech.pendingAudioCount(MagicUsernames.BOOK) > 0) return;
 
-		String fragment = pendingFragments.poll();
+		audiblePage = sentPage;
+		Fragment fragment = pendingFragments.poll();
 		if (fragment == null) {
 			if (!textToSpeech.isAudioQueuePlaying(MagicUsernames.BOOK)) finish();
 			return;
 		}
 
+		sentPage = fragment.getPage();
 		try {
-			textToSpeech.speak(voiceID, fragment, 0, MagicUsernames.BOOK);
+			textToSpeech.speak(voiceID, fragment.getText(), 0, MagicUsernames.BOOK);
 		} catch (RuntimeException e) {
 			log.debug("Stopped reading {}, its voice is no longer available", readingTitle, e);
 			stop();
@@ -429,8 +454,13 @@ public class BookReader {
 		String line = cleanText(widget.getText());
 		if (line.isEmpty()) return;
 
-		if (text.length() > 0) text.append(' ');
+		if (text.length() > 0 && !endsWithWordBreak(text)) text.append(' ');
 		text.append(line);
+	}
+
+	private static boolean endsWithWordBreak(StringBuilder text) {
+		int length = text.length();
+		return length >= 2 && text.charAt(length - 1) == '-' && Character.isLetter(text.charAt(length - 2));
 	}
 
 	private String titleOf(ReadableInterface readable, Map<Integer, String> pages) {
@@ -507,6 +537,12 @@ public class BookReader {
 		Map<Integer, ReadableInterface> byGroup = new HashMap<>();
 		for (ReadableInterface readable : readables) byGroup.put(readable.getGroupId(), readable);
 		return Map.copyOf(byGroup);
+	}
+
+	@Value
+	private static class Fragment {
+		int page;
+		String text;
 	}
 
 	@Value

@@ -9,6 +9,15 @@ import java.util.regex.Pattern;
 import net.runelite.client.util.Text;
 
 public final class TextUtil {
+	private static final Pattern CLAUSE_BREAK = Pattern.compile("(?<=[.!?,;:]|[.!?,;:][\"'\u2019\u201d)\\]])\\s+");
+
+	public static List<String> splitClauses(String text) {
+		List<String> clauses = new ArrayList<>();
+		for (String clause : CLAUSE_BREAK.split(text.trim())) {
+			if (!clause.isBlank()) clauses.add(clause.trim());
+		}
+		return clauses;
+	}
 
 	public static List<String> splitSentence(String sentence) {
 		final int softLimit = 40;

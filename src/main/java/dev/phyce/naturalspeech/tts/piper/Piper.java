@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.function.IntSupplier;
+import java.util.function.ToIntFunction;
 import javax.annotation.CheckForNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -47,24 +47,24 @@ public class Piper {
 	 */
 	public static Piper start(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount)
 		throws IOException {
-		return new Piper(modelLocal, piperPath, instanceCount, () -> -1, PlaybackGate.disabled(), null);
+		return new Piper(modelLocal, piperPath, instanceCount, queueName -> -1, PlaybackGate.disabled(), null);
 	}
 
 	public static Piper start(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
-		IntSupplier dialogGenSupplier, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
-		return new Piper(modelLocal, piperPath, instanceCount, dialogGenSupplier, playbackGate, lengthScale);
+		ToIntFunction<String> currentGeneration, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
+		return new Piper(modelLocal, piperPath, instanceCount, currentGeneration, playbackGate, lengthScale);
 	}
 
-	private final IntSupplier dialogGenSupplier;
+	private final ToIntFunction<String> currentGeneration;
 	private final PlaybackGate playbackGate;
 	@CheckForNull
 	private final Float lengthScale;
 
 	private Piper(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
-		IntSupplier dialogGenSupplier, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
+		ToIntFunction<String> currentGeneration, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
 		this.modelLocal = modelLocal;
 		this.piperPath = piperPath;
-		this.dialogGenSupplier = dialogGenSupplier;
+		this.currentGeneration = currentGeneration;
 		this.playbackGate = playbackGate;
 		this.lengthScale = lengthScale;
 
@@ -143,9 +143,9 @@ public class Piper {
 					if (audioClip != null && audioClip.length > 0) {
 						// Drop stale audio whose generation has been bumped (e.g. user
 						// skipped past this dialog line while its synth was in flight).
-						if (task.generation >= 0 && task.generation != dialogGenSupplier.getAsInt()) {
+						if (task.generation >= 0 && task.generation != currentGeneration.applyAsInt(task.audioQueueName)) {
 							log.trace("Dropping stale audio for {} (gen {} != current {})",
-								task.audioQueueName, task.generation, dialogGenSupplier.getAsInt());
+								task.audioQueueName, task.generation, currentGeneration.applyAsInt(task.audioQueueName));
 							break;
 						}
 						AudioQueue audioQueue =
