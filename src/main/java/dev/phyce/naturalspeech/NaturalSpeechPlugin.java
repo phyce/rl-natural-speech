@@ -7,6 +7,7 @@ import com.google.inject.Inject;
 import com.google.inject.Provides;
 import dev.phyce.naturalspeech.books.BookLibrary;
 import dev.phyce.naturalspeech.books.BookReader;
+import dev.phyce.naturalspeech.books.ReadAloudButton;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig.ConfigKeys;
@@ -32,10 +33,12 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ImageUtil;
 import org.slf4j.LoggerFactory;
 
@@ -60,6 +63,10 @@ public class NaturalSpeechPlugin extends Plugin {
 	private EventBus eventBus;
 	@Inject
 	private ClientThread clientThread;
+	@Inject
+	private OverlayManager overlayManager;
+	@Inject
+	private MouseManager mouseManager;
 
 	//</editor-fold>
 
@@ -76,6 +83,7 @@ public class NaturalSpeechPlugin extends Plugin {
 	private CommandExecutedEventHandler commandExecutedEventHandler;
 	private BookLibrary bookLibrary;
 	private BookReader bookReader;
+	private ReadAloudButton readAloudButton;
 
 	//</editor-fold>
 
@@ -129,6 +137,7 @@ public class NaturalSpeechPlugin extends Plugin {
 		commandExecutedEventHandler = injector.getInstance(CommandExecutedEventHandler.class);
 		bookLibrary = injector.getInstance(BookLibrary.class);
 		bookReader = injector.getInstance(BookReader.class);
+		readAloudButton = injector.getInstance(ReadAloudButton.class);
 
 		// registers to eventbus, make sure to unregister on shutdown()
 		eventBus.register(speechEventHandler);
@@ -137,6 +146,8 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.register(spamFilterPluglet);
 		eventBus.register(chatFilterPluglet);
 		eventBus.register(bookReader);
+		overlayManager.add(readAloudButton);
+		mouseManager.registerMouseListener(readAloudButton);
 
 		// Build panel and navButton
 		{
@@ -191,6 +202,8 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.unregister(spamFilterPluglet);
 		eventBus.unregister(chatFilterPluglet);
 		eventBus.unregister(bookReader);
+		overlayManager.remove(readAloudButton);
+		mouseManager.unregisterMouseListener(readAloudButton);
 		bookReader.shutDown();
 
 		topLevelPanel.shutdown();

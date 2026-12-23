@@ -9,6 +9,7 @@ import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import dev.phyce.naturalspeech.tts.VoiceManager;
 import dev.phyce.naturalspeech.utils.TextUtil;
+import java.awt.Rectangle;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -23,18 +25,13 @@ import javax.annotation.CheckForNull;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
-import net.runelite.api.FontID;
-import net.runelite.api.Point;
 import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
-import net.runelite.api.widgets.JavaScriptCallback;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetPositionMode;
-import net.runelite.api.widgets.WidgetTextAlignment;
 import net.runelite.api.widgets.WidgetType;
 import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
@@ -44,13 +41,6 @@ import net.runelite.client.util.Text;
 @Slf4j
 @Singleton
 public class BookReader {
-	private static final int BUTTON_COLOUR = 0xff981f;
-	private static final int BUTTON_HOVER_COLOUR = 0xffbd70;
-	private static final int BUTTON_WIDTH = 90;
-	private static final int BUTTON_GAP = 8;
-	private static final String READ_LABEL = "Read aloud";
-	private static final String STOP_LABEL = "Stop reading";
-	private static final String CLOSE_ACTION = "Close";
 	private static final Pattern PAGE_NUMBER = Pattern.compile("\\d{1,6}");
 	private static final int NONE = -1;
 	private static final int MAX_COMPONENTS = 1024;
@@ -59,20 +49,26 @@ public class BookReader {
 	private static final Set<String> READ_OPTIONS = Set.of("Read", "Look-at", "Look", "Study", "Inspect");
 
 	private static final Map<Integer, ReadableInterface> READABLE_INTERFACES = readableInterfaces(
-		book(InterfaceID.BOOK, InterfaceID.Book.TITLE, InterfaceID.Book.CLOSE_BUTTON,
+		spread(InterfaceID.BOOK, InterfaceID.Book.TITLE,
 			InterfaceID.Book.PAGE_LEFT_NUMBER, InterfaceID.Book.PAGE_LEFT_TEXT,
 			InterfaceID.Book.PAGE_RIGHT_NUMBER, InterfaceID.Book.PAGE_RIGHT_TEXT),
-		book(InterfaceID.INDEXED_BOOK, InterfaceID.IndexedBook.TITLE, InterfaceID.IndexedBook.CLOSE_BUTTON,
+		spread(InterfaceID.INDEXED_BOOK, InterfaceID.IndexedBook.TITLE,
 			InterfaceID.IndexedBook.PAGE_LEFT_NUMBER, InterfaceID.IndexedBook.PAGE_LEFT_TEXT,
 			InterfaceID.IndexedBook.PAGE_RIGHT_NUMBER, InterfaceID.IndexedBook.PAGE_RIGHT_TEXT),
-		book(InterfaceID.CASTLE_DRAKAN_BOOK, InterfaceID.CastleDrakanBook.TITLE, InterfaceID.CastleDrakanBook.CLOSE_BUTTON,
+		spread(InterfaceID.CASTLE_DRAKAN_BOOK, InterfaceID.CastleDrakanBook.TITLE,
 			InterfaceID.CastleDrakanBook.PAGE_LEFT_NUMBER, InterfaceID.CastleDrakanBook.PAGE_LEFT,
 			InterfaceID.CastleDrakanBook.PAGE_RIGHT_NUMBER, InterfaceID.CastleDrakanBook.PAGE_RIGHT),
+		pages(InterfaceID.LOST_TRIBE_SYMBOL_BOOK,
+			InterfaceID.LostTribeSymbolBook.LOST_TRIBE_TITLES,
+			InterfaceID.LostTribeSymbolBook.LOST_TRIBE_PAGE_1,
+			InterfaceID.LostTribeSymbolBook.LOST_TRIBE_PAGE_2,
+			InterfaceID.LostTribeSymbolBook.LOST_TRIBE_PAGE_3,
+			InterfaceID.LostTribeSymbolBook.LOST_TRIBE_SYMBOLS,
+			InterfaceID.LostTribeSymbolBook.LOST_TRIBE_DIRECTIONS),
 		sheet(InterfaceID.PENG_CLOCKWORK_BOOK_INTERFACE, InterfaceID.PengClockworkBookInterface.TITLE),
 		sheet(InterfaceID.LETTERSCROLL, InterfaceID.Letterscroll.LJ_TITLE),
 		sheet(InterfaceID.LONGSCROLL, InterfaceID.Longscroll.SCROLL_TITLE),
 		sheet(InterfaceID.POG_BOLRIES_DIARY, NONE),
-		sheet(InterfaceID.LOST_TRIBE_SYMBOL_BOOK, NONE),
 		sheet(InterfaceID.MESSAGESCROLL, NONE),
 		sheet(InterfaceID.MESSAGESCROLL2, NONE),
 		sheet(InterfaceID.MESSAGESCROLL_HANDWRITING, NONE),
@@ -114,11 +110,11 @@ public class BookReader {
 	);
 
 	private final Client client;
-	private final ClientThread clientThread;
 	private final NaturalSpeechConfig config;
 	private final TextToSpeech textToSpeech;
 	private final VoiceManager voiceManager;
 	private final BookLibrary library;
+	private final ClientThread clientThread;
 	private final Deque<String> pendingFragments = new ArrayDeque<>();
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
@@ -130,10 +126,11 @@ public class BookReader {
 	private String clickedName;
 	private int clickedTick;
 	@CheckForNull
-	private Widget button;
-	@CheckForNull
 	private String shownTitle;
 	private Map<Integer, String> shownPages = Map.of();
+	@CheckForNull
+	private String sheetText;
+	private int sheetPage = NONE;
 	private boolean autoReadStarted;
 
 	@CheckForNull
@@ -158,6 +155,11 @@ public class BookReader {
 		return readingTitle;
 	}
 
+	public boolean isReadingShown() {
+		String title = shownTitle;
+		return title != null && title.equals(readingTitle);
+	}
+
 	public void addListener(Runnable listener) {
 		listeners.add(listener);
 	}
@@ -169,9 +171,6 @@ public class BookReader {
 	public void shutDown() {
 		clientThread.invokeLater(() -> {
 			stop();
-			Widget current = button;
-			if (current != null) current.setHidden(true);
-			button = null;
 			openReadable = null;
 		});
 	}
@@ -188,6 +187,39 @@ public class BookReader {
 		readingTitle = null;
 		readingVoice = null;
 		changed();
+	}
+
+	public void toggleShownBook() {
+		String title = shownTitle;
+		if (title == null || shownPages.isEmpty()) return;
+
+		if (title.equals(readingTitle)) stop();
+		else play(title, firstShownPage());
+	}
+
+	@CheckForNull
+	public Rectangle getOpenBounds() {
+		ReadableInterface readable = openReadable;
+		if (readable == null || shownTitle == null) return null;
+
+		Rectangle backgroundBounds = null;
+		Rectangle textBounds = null;
+		for (int index = 0; index < MAX_COMPONENTS; index++) {
+			Widget component = client.getWidget(readable.getGroupId(), index);
+			if (component == null) break;
+			if (component.isHidden()) continue;
+
+			int type = component.getType();
+			boolean background = type == WidgetType.GRAPHIC || type == WidgetType.MODEL;
+			if (!background && type != WidgetType.TEXT) continue;
+
+			Rectangle area = visibleArea(component, readable.getGroupId());
+			if (area.isEmpty() || area.width >= client.getCanvasWidth() || area.height >= client.getCanvasHeight()) continue;
+
+			if (background) backgroundBounds = backgroundBounds == null ? area : backgroundBounds.union(area);
+			else textBounds = textBounds == null ? area : textBounds.union(area);
+		}
+		return backgroundBounds != null ? backgroundBounds : textBounds;
 	}
 
 	@Subscribe
@@ -209,9 +241,10 @@ public class BookReader {
 		openReadable = readable;
 		openClickedName = clickedName != null && client.getTickCount() - clickedTick <= CLICKED_NAME_TICKS ? clickedName : null;
 		clickedName = null;
-		button = null;
 		shownTitle = null;
 		shownPages = Map.of();
+		sheetText = null;
+		sheetPage = NONE;
 		autoReadStarted = false;
 		clientThread.invokeAtTickEnd(this::refreshOpenBook);
 	}
@@ -222,7 +255,6 @@ public class BookReader {
 		if (readable == null || readable.getGroupId() != event.getGroupId()) return;
 
 		openReadable = null;
-		button = null;
 	}
 
 	@Subscribe
@@ -295,10 +327,10 @@ public class BookReader {
 		Map<Integer, String> pages = readPages(readable);
 		if (pages.isEmpty()) return;
 
-		String title = titleOf(readable, pages);
+		String title = shownTitle != null ? shownTitle : titleOf(readable, pages);
 		if (title.isEmpty()) return;
 
-		showButton(readable);
+		if (readable.isSheet()) pages = numberSheetPage(title, pages.get(1));
 		if (title.equals(shownTitle) && pages.equals(shownPages)) return;
 
 		shownTitle = title;
@@ -312,14 +344,23 @@ public class BookReader {
 			autoReadStarted = true;
 			play(title, firstShownPage());
 		}
-		updateButton();
 	}
 
 	private Map<Integer, String> readPages(ReadableInterface readable) {
 		Map<Integer, String> pages = new LinkedHashMap<>();
-		if (readable.isPaged()) {
-			readPage(pages, readable.getLeftNumber(), readable.getLeftText(), 1);
-			readPage(pages, readable.getRightNumber(), readable.getRightText(), 2);
+		if (readable.isSpread()) {
+			readSpreadPage(pages, readable.getLeftNumber(), readable.getLeftText(), 1);
+			readSpreadPage(pages, readable.getRightNumber(), readable.getRightText(), 2);
+			return pages;
+		}
+
+		List<Integer> pageComponents = readable.getPageComponents();
+		if (!pageComponents.isEmpty()) {
+			for (int index = 0; index < pageComponents.size(); index++) {
+				StringBuilder text = new StringBuilder();
+				appendTree(text, client.getWidget(pageComponents.get(index)), true);
+				if (text.length() > 0) pages.put(index + 1, text.toString());
+			}
 			return pages;
 		}
 
@@ -330,41 +371,60 @@ public class BookReader {
 			if (component.getId() == readable.getTitle() || component.isHidden()) continue;
 
 			appendLine(text, component);
-			appendLines(text, component.getDynamicChildren());
+			appendLines(text, component.getDynamicChildren(), false);
 		}
 		if (text.length() > 0) pages.put(1, text.toString());
 		return pages;
 	}
 
-	private void readPage(Map<Integer, String> pages, int numberComponent, int textComponent, int fallbackNumber) {
+	private void readSpreadPage(Map<Integer, String> pages, int numberComponent, int textComponent, int fallbackNumber) {
 		StringBuilder text = new StringBuilder();
-		appendTree(text, client.getWidget(textComponent));
+		appendTree(text, client.getWidget(textComponent), false);
 		if (text.length() == 0) return;
 
 		pages.put(pageNumber(numberComponent, fallbackNumber), text.toString());
 	}
 
-	private void appendTree(StringBuilder text, @CheckForNull Widget widget) {
-		if (widget == null || widget.isHidden()) return;
+	private Map<Integer, String> numberSheetPage(String title, String text) {
+		if (text.equals(sheetText)) return shownPages;
+
+		int number = NONE;
+		TreeMap<Integer, String> stored = library.getPages(title);
+		for (Map.Entry<Integer, String> page : stored.entrySet()) {
+			if (page.getValue().equals(text)) number = page.getKey();
+		}
+		if (number == NONE) {
+			String previous = sheetText;
+			if (previous != null && text.startsWith(previous)) number = sheetPage;
+			else number = stored.isEmpty() ? 1 : stored.lastKey() + 1;
+		}
+
+		sheetText = text;
+		sheetPage = number;
+		return Map.of(number, text);
+	}
+
+	private void appendTree(StringBuilder text, @CheckForNull Widget widget, boolean includeHidden) {
+		if (widget == null || (!includeHidden && widget.isHidden())) return;
 
 		appendLine(text, widget);
 		Widget[] staticChildren = widget.getStaticChildren();
 		if (staticChildren != null) {
-			for (Widget child : staticChildren) appendTree(text, child);
+			for (Widget child : staticChildren) appendTree(text, child, includeHidden);
 		}
-		appendLines(text, widget.getDynamicChildren());
+		appendLines(text, widget.getDynamicChildren(), includeHidden);
 	}
 
-	private void appendLines(StringBuilder text, @CheckForNull Widget[] widgets) {
+	private void appendLines(StringBuilder text, @CheckForNull Widget[] widgets, boolean includeHidden) {
 		if (widgets == null) return;
 
 		for (Widget widget : widgets) {
-			if (widget != null && !widget.isHidden()) appendLine(text, widget);
+			if (widget != null && (includeHidden || !widget.isHidden())) appendLine(text, widget);
 		}
 	}
 
 	private void appendLine(StringBuilder text, Widget widget) {
-		if (widget == button || widget.getType() != WidgetType.TEXT || hasActions(widget) || widget.getText() == null) return;
+		if (widget.getType() != WidgetType.TEXT || hasActions(widget) || widget.getText() == null) return;
 
 		String line = cleanText(widget.getText());
 		if (line.isEmpty()) return;
@@ -398,82 +458,16 @@ public class BookReader {
 		return shownPages.keySet().iterator().next();
 	}
 
-	private void toggleShownBook() {
-		String title = shownTitle;
-		if (title == null || shownPages.isEmpty()) return;
-
-		if (title.equals(readingTitle)) stop();
-		else play(title, firstShownPage());
-	}
-
-	@CheckForNull
-	private Widget findCloseButton(ReadableInterface readable) {
-		if (readable.getCloseButton() != NONE) return client.getWidget(readable.getCloseButton());
-
-		for (int index = 0; index < MAX_COMPONENTS; index++) {
-			Widget component = client.getWidget(readable.getGroupId(), index);
-			if (component == null) return null;
-			if (!component.isHidden() && hasAction(component, CLOSE_ACTION)) return component;
-		}
-		return null;
-	}
-
-	private void showButton(ReadableInterface readable) {
-		if (button != null) return;
-
-		Widget closeButton = findCloseButton(readable);
-		if (closeButton == null || closeButton.getWidth() <= 0) return;
-
-		Widget parent = closeButton.getParent();
-		while (parent != null && isPartOf(parent, readable) && parent.getWidth() < closeButton.getWidth() + BUTTON_GAP + BUTTON_WIDTH) {
-			parent = parent.getParent();
-		}
-		if (parent == null || !isPartOf(parent, readable)) return;
-
-		Point parentLocation = parent.getCanvasLocation();
-		Point closeLocation = closeButton.getCanvasLocation();
-		int closeX = closeLocation.getX() - parentLocation.getX() + parent.getScrollX();
-		int closeY = closeLocation.getY() - parentLocation.getY() + parent.getScrollY();
-		boolean leftOfClose = closeX >= BUTTON_GAP + BUTTON_WIDTH;
-
-		Widget created = parent.createChild(-1, WidgetType.TEXT);
-		created.setFontId(FontID.PLAIN_12);
-		created.setTextShadowed(true);
-		created.setTextColor(BUTTON_COLOUR);
-		created.setXPositionMode(WidgetPositionMode.ABSOLUTE_LEFT);
-		created.setYPositionMode(WidgetPositionMode.ABSOLUTE_TOP);
-		created.setOriginalX(leftOfClose ? closeX - BUTTON_GAP - BUTTON_WIDTH : closeX + closeButton.getWidth() + BUTTON_GAP);
-		created.setOriginalY(closeY);
-		created.setOriginalWidth(BUTTON_WIDTH);
-		created.setOriginalHeight(closeButton.getHeight());
-		created.setXTextAlignment(leftOfClose ? WidgetTextAlignment.RIGHT : WidgetTextAlignment.LEFT);
-		created.setYTextAlignment(WidgetTextAlignment.CENTER);
-		created.setHasListener(true);
-		created.setOnOpListener((JavaScriptCallback) event -> toggleShownBook());
-		created.setOnMouseOverListener((JavaScriptCallback) event -> created.setTextColor(BUTTON_HOVER_COLOUR));
-		created.setOnMouseLeaveListener((JavaScriptCallback) event -> created.setTextColor(BUTTON_COLOUR));
-		button = created;
-		updateButton();
-	}
-
-	private void updateButton() {
-		Widget current = button;
-		if (current == null) return;
-
-		String title = shownTitle;
-		String label = title != null && title.equals(readingTitle) ? STOP_LABEL : READ_LABEL;
-		current.setText(label);
-		current.setAction(0, label);
-		current.revalidate();
-	}
-
 	private void changed() {
-		updateButton();
 		listeners.forEach(Runnable::run);
 	}
 
-	private static boolean isPartOf(Widget widget, ReadableInterface readable) {
-		return WidgetUtil.componentToInterface(widget.getId()) == readable.getGroupId();
+	private static Rectangle visibleArea(Widget widget, int groupId) {
+		Rectangle area = widget.getBounds();
+		for (Widget parent = widget.getParent(); parent != null && WidgetUtil.componentToInterface(parent.getId()) == groupId; parent = parent.getParent()) {
+			area = area.intersection(parent.getBounds());
+		}
+		return area;
 	}
 
 	private static boolean hasActions(Widget widget) {
@@ -482,16 +476,6 @@ public class BookReader {
 
 		for (String action : actions) {
 			if (action != null && !action.isEmpty()) return true;
-		}
-		return false;
-	}
-
-	private static boolean hasAction(Widget widget, String wanted) {
-		String[] actions = widget.getActions();
-		if (actions == null) return false;
-
-		for (String action : actions) {
-			if (action != null && wanted.equalsIgnoreCase(Text.removeTags(action))) return true;
 		}
 		return false;
 	}
@@ -507,12 +491,16 @@ public class BookReader {
 		return Text.sanitizeMultilineText(text).trim();
 	}
 
-	private static ReadableInterface book(int groupId, int title, int closeButton, int leftNumber, int leftText, int rightNumber, int rightText) {
-		return new ReadableInterface(groupId, title, closeButton, leftNumber, leftText, rightNumber, rightText);
+	private static ReadableInterface spread(int groupId, int title, int leftNumber, int leftText, int rightNumber, int rightText) {
+		return new ReadableInterface(groupId, title, leftNumber, leftText, rightNumber, rightText, List.of());
+	}
+
+	private static ReadableInterface pages(int groupId, Integer... pageComponents) {
+		return new ReadableInterface(groupId, NONE, NONE, NONE, NONE, NONE, List.of(pageComponents));
 	}
 
 	private static ReadableInterface sheet(int groupId, int title) {
-		return new ReadableInterface(groupId, title, NONE, NONE, NONE, NONE, NONE);
+		return new ReadableInterface(groupId, title, NONE, NONE, NONE, NONE, List.of());
 	}
 
 	private static Map<Integer, ReadableInterface> readableInterfaces(ReadableInterface... readables) {
@@ -525,14 +513,18 @@ public class BookReader {
 	private static class ReadableInterface {
 		int groupId;
 		int title;
-		int closeButton;
 		int leftNumber;
 		int leftText;
 		int rightNumber;
 		int rightText;
+		List<Integer> pageComponents;
 
-		boolean isPaged() {
+		boolean isSpread() {
 			return leftText != NONE;
+		}
+
+		boolean isSheet() {
+			return !isSpread() && pageComponents.isEmpty();
 		}
 	}
 }

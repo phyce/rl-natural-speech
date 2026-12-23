@@ -134,11 +134,19 @@ public class SpeechEventHandler {
 				log.debug("Player voice {} used for {} for {}. ", voiceId, message.getType(), username);
 			}
 			else if (isChatSystemVoice(message.getType())) {
-				username = MagicUsernames.SYSTEM;
 				distance = 0;
 				text = Text.standardize(text);
 				text = TextUtil.renderLargeNumbers(text);
-				voiceId = voiceManager.getVoiceIDFromUsername(username, source);
+				VoiceID narratorVoice = message.getType() == ChatMessageType.WELCOME
+					? voiceManager.findActiveConfiguredVoice(MagicUsernames.NARRATOR) : null;
+				if (narratorVoice != null) {
+					username = MagicUsernames.NARRATOR;
+					voiceId = narratorVoice;
+				}
+				else {
+					username = MagicUsernames.SYSTEM;
+					voiceId = voiceManager.getVoiceIDFromUsername(username, source);
+				}
 
 				log.debug("System voice {} used for {} for {}. ", voiceId, message.getType(), username);
 			}
