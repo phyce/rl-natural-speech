@@ -137,7 +137,7 @@ public class SpeechEventHandler {
 				distance = 0;
 				text = Text.standardize(text);
 				text = TextUtil.renderLargeNumbers(text);
-				VoiceID narratorVoice = message.getType() == ChatMessageType.WELCOME
+				VoiceID narratorVoice = NARRATED_MESSAGE_TYPES.contains(message.getType())
 					? voiceManager.findActiveConfiguredVoice(MagicUsernames.NARRATOR) : null;
 				if (narratorVoice != null) {
 					username = MagicUsernames.NARRATOR;
@@ -279,6 +279,8 @@ public class SpeechEventHandler {
 			textToSpeech.silenceQueue(MagicUsernames.DIALOG);
 		}
 	}
+
+	private static final Set<ChatMessageType> NARRATED_MESSAGE_TYPES = EnumSet.of(ChatMessageType.WELCOME, ChatMessageType.GAMEMESSAGE);
 
 	private static final Map<Integer, Integer> MESSAGE_BOX_TEXTS = Map.of(
 		net.runelite.api.gameval.InterfaceID.MESSAGEBOX, net.runelite.api.gameval.InterfaceID.Messagebox.TEXT,
