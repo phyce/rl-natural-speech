@@ -11,7 +11,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.regex.Pattern;
@@ -42,6 +44,7 @@ public class BookCatalog {
 	private final Gson gson;
 	private final ScheduledExecutorService executor;
 	private volatile List<CatalogBook> books = List.of();
+	private volatile Map<Integer, CatalogBook> booksByItem = Map.of();
 
 	@Inject
 	public BookCatalog(OkHttpClient httpClient, Gson gson, ScheduledExecutorService executor) {
@@ -93,6 +96,12 @@ public class BookCatalog {
 		return new CatalogMatch(best.getTitle(), best.numberedPages(), best.pageContaining(probes));
 	}
 
+	@CheckForNull
+	public CatalogMatch findByItem(int itemId) {
+		CatalogBook book = booksByItem.get(itemId);
+		return book == null ? null : new CatalogMatch(book.getTitle(), book.numberedPages(), 1);
+	}
+
 	private boolean isOutdated(Filepath file) {
 		if (!file.exists()) return true;
 
@@ -134,14 +143,22 @@ public class BookCatalog {
 		if (stored == null || stored.books == null) return false;
 
 		List<CatalogBook> loaded = new ArrayList<>();
+		Map<Integer, CatalogBook> loadedByItem = new HashMap<>();
 		for (StoredBook book : stored.books) {
 			if (book == null || book.title == null || book.pages == null || book.pages.isEmpty()) continue;
 
-			loaded.add(new CatalogBook(book.title, List.copyOf(book.pages), normalize(String.join(" ", book.pages))));
+			CatalogBook catalogBook = new CatalogBook(book.title, List.copyOf(book.pages), normalize(String.join(" ", book.pages)));
+			loaded.add(catalogBook);
+			if (book.items == null) continue;
+
+			for (Integer item : book.items) {
+				if (item != null) loadedByItem.putIfAbsent(item, catalogBook);
+			}
 		}
 		if (loaded.isEmpty()) return false;
 
 		books = List.copyOf(loaded);
+		booksByItem = Map.copyOf(loadedByItem);
 		log.debug("Book catalog has {} books", loaded.size());
 		return true;
 	}
@@ -191,5 +208,6 @@ public class BookCatalog {
 	private static class StoredBook {
 		String title;
 		List<String> pages;
+		List<Integer> items;
 	}
 }

@@ -334,7 +334,7 @@ public class BookReader {
 		}
 	}
 
-	private static List<String> piecesOf(String text, VoiceID voiceID) {
+	static List<String> piecesOf(String text, VoiceID voiceID) {
 		if (voiceID.getEngine() == SpeechEngine.ELEVENLABS) return TextUtil.groupSentences(text, ELEVENLABS_PIECE_CHARACTERS);
 
 		return TextUtil.splitClauses(text);

@@ -229,6 +229,14 @@ public class TextToSpeech {
 		return total;
 	}
 
+	public boolean preload(VoiceID voiceID, String text) {
+		ElevenLabsEngine engine = elevenLabsEngine;
+		if (engine == null || voiceID.getEngine() != SpeechEngine.ELEVENLABS || !config.elevenLabsCacheEnabled()) return false;
+
+		engine.preload(text, voiceID);
+		return true;
+	}
+
 	public int pendingAudioCount(String audioQueueName) {
 		int total = 0;
 		for (Piper piper : pipers.values()) {

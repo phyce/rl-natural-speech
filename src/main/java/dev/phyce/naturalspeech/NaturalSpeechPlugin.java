@@ -7,6 +7,7 @@ import com.google.inject.Inject;
 import com.google.inject.Provides;
 import dev.phyce.naturalspeech.books.BookCatalog;
 import dev.phyce.naturalspeech.books.BookLibrary;
+import dev.phyce.naturalspeech.books.BookPreloader;
 import dev.phyce.naturalspeech.books.BookReader;
 import dev.phyce.naturalspeech.books.ReadingControls;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
@@ -84,6 +85,7 @@ public class NaturalSpeechPlugin extends Plugin {
 	private CommandExecutedEventHandler commandExecutedEventHandler;
 	private BookLibrary bookLibrary;
 	private BookReader bookReader;
+	private BookPreloader bookPreloader;
 	private ReadingControls readingControls;
 
 	//</editor-fold>
@@ -138,6 +140,7 @@ public class NaturalSpeechPlugin extends Plugin {
 		commandExecutedEventHandler = injector.getInstance(CommandExecutedEventHandler.class);
 		bookLibrary = injector.getInstance(BookLibrary.class);
 		bookReader = injector.getInstance(BookReader.class);
+		bookPreloader = injector.getInstance(BookPreloader.class);
 		readingControls = injector.getInstance(ReadingControls.class);
 
 		// registers to eventbus, make sure to unregister on shutdown()
@@ -147,6 +150,7 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.register(spamFilterPluglet);
 		eventBus.register(chatFilterPluglet);
 		eventBus.register(bookReader);
+		eventBus.register(bookPreloader);
 		overlayManager.add(readingControls);
 		mouseManager.registerMouseListener(readingControls);
 
@@ -204,6 +208,7 @@ public class NaturalSpeechPlugin extends Plugin {
 		eventBus.unregister(spamFilterPluglet);
 		eventBus.unregister(chatFilterPluglet);
 		eventBus.unregister(bookReader);
+		eventBus.unregister(bookPreloader);
 		overlayManager.remove(readingControls);
 		mouseManager.unregisterMouseListener(readingControls);
 		bookReader.shutDown();

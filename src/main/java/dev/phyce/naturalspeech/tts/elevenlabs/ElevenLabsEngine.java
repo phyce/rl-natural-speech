@@ -42,6 +42,8 @@ public class ElevenLabsEngine {
 	@Getter
 	private final ConcurrentHashMap<String, AudioQueue> namedAudioQueueMap = new ConcurrentHashMap<>();
 	private final ConcurrentLinkedQueue<SpeechTask> taskQueue = new ConcurrentLinkedQueue<>();
+	private static final String PRELOAD_QUEUE = "preload";
+
 	private final ConcurrentLinkedQueue<SpeechTask> unfinishedTasks = new ConcurrentLinkedQueue<>();
 	private final AtomicReference<Call> activeCall = new AtomicReference<>();
 	private final AudioPlayer audioPlayer;
@@ -87,6 +89,13 @@ public class ElevenLabsEngine {
 		unfinishedTasks.add(task);
 		taskQueue.add(task);
 		synthesisExecutor.execute(this::processSpeechTask);
+	}
+
+	public void preload(String text, VoiceID voiceID) {
+		if (!config.elevenLabsCacheEnabled()) return;
+
+		SpeechTask task = new SpeechTask(text, voiceID, 0, PRELOAD_QUEUE, -1, true);
+		synthesisExecutor.execute(() -> synthesize(task));
 	}
 
 	private void processSpeechTask() {
