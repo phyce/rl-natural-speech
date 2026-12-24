@@ -33,7 +33,7 @@ import okhttp3.ResponseBody;
 @Singleton
 public class BookCatalog {
 	private static final HttpUrl CATALOG_URL =
-		HttpUrl.get("https://raw.githubusercontent.com/phyce/natural-speech-books/main/books.json");
+		HttpUrl.get("https://raw.githubusercontent.com/phyce/rl-natural-speech-books/main/books.json");
 	private static final String CATALOG_FILE = "book_catalog.json";
 	private static final Duration REFRESH_AFTER = Duration.ofDays(1);
 	private static final Pattern SENTENCE_END = Pattern.compile("[.!?\\n]+");
