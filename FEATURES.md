@@ -8,9 +8,23 @@ Choose from over 1000 different voices for your character.
 You can use the Included voice explorer to preview a voice:<br/>
 ![](https://narration.studio/storage/runelite/features/voice-explorer.png)
 
+### Narrator
+
+Set a `Narrator voice` that will read books, game messages related to your interactions, and examine messages. Without a narrator voice, message boxes are read by your `Personal voice ID`, or `System message voice`.
+
+While the narrator talks, other voices can be made quieter with the `Other voices volume` setting, or go silent with `Mute other voices`.
+
+### Books and Library
+
+Open a book, letter, note or scroll in the game and press `Read aloud` to hear it in the narrator voice, or `Play this page` to start from the page you are on. Turn on `Read books aloud` to start reading as soon as you open one. Your books are stored in your `Library` collection, where you can replay them whenever you want.
+
 ### Vast Customization
 
 Explore the many customization options to fine-tune your TTS experience.
+
+### Speech speed
+
+Make every voice talk faster or slower with `Speech speed`, from 25% to 200%.
 
 ### Party options
 
@@ -43,6 +57,21 @@ Intergrated with [Spam Filter](https://runelite.net/plugin-hub/show/spamfilter) 
 
 ---
 # Changelog
+
+## 1.5.0
+- Added option to use a narrator
+- Added ability to listen to books
+- Added library to allow to re-listen books you have opened
+- Added ability to set custom voices for clan chats and friends chats
+- Added ability to customize speech speed
+- Added ability to toggle sidebar panel button visibility
+- Added ability to mute game messages in mastering mixology
+- Elevenlabs errors now show in the panel under status
+- Increased the cooldown time for in-game duplicate messages
+- Fixed issue where the same player might end up having different voices in different chat channels
+- Fixed issue with moderator chat not being handled properly
+- Below level mute only mutes characters in the world
+- Other various improvements, changes, and fixes
 
 ## 1.4.0
 - Added right-click submenu options to assign random male & female voices
