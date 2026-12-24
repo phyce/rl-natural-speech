@@ -25,7 +25,14 @@ dependencies {
 }
 
 group = 'dev.phyce.naturalspeech'
-version = '1.4.0'
+version = '1.5.0'
+
+processResources {
+	inputs.property('version', project.version)
+	filesMatching('dev/phyce/naturalspeech/version.txt') {
+		expand(version: project.version)
+	}
+}
 
 tasks.withType(JavaCompile) {
 	options.encoding = 'UTF-8'

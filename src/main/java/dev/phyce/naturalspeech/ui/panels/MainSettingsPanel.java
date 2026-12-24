@@ -2,6 +2,7 @@ package dev.phyce.naturalspeech.ui.panels;
 
 import com.google.common.html.HtmlEscapers;
 import com.google.inject.Inject;
+import dev.phyce.naturalspeech.NaturalSpeechPlugin;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.enums.SpeechType;
@@ -29,6 +30,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -65,6 +68,7 @@ import net.runelite.client.util.SwingUtil;
 public class MainSettingsPanel extends PluginPanel {
 
 	private static final EmptyBorder BORDER_PADDING = new EmptyBorder(6, 6, 6, 6);
+	private static final String VERSION_RESOURCE = "version.txt";
 	private static final ImageIcon START_ICON =
 		new ImageIcon(ImageUtil.loadImageResource(MainSettingsPanel.class, "start.png"));
 	private static final ImageIcon STOP_ICON =
@@ -204,11 +208,30 @@ public class MainSettingsPanel extends PluginPanel {
 		buildSection("History", "The history of played voices played.", true);
 	}
 
+	private static String readVersion() {
+		try (InputStream stream = NaturalSpeechPlugin.class.getResourceAsStream(VERSION_RESOURCE)) {
+			if (stream == null) return "";
+			return new String(stream.readAllBytes(), StandardCharsets.UTF_8).trim();
+		}
+		catch (IOException e) {
+			log.error("Failed to read the plugin version", e);
+			return "";
+		}
+	}
+
 	public void buildHeaderSegment() {
 		JLabel titleLabel = new JLabel("Natural Speech", JLabel.CENTER);
 		titleLabel.setFont(new Font("Sans", Font.BOLD, 24));
 		titleLabel.setBorder(new EmptyBorder(1, 0, 1, 0));
 		mainContentPanel.add(titleLabel);
+
+		String version = readVersion();
+		if (!version.isEmpty()) {
+			JLabel versionLabel = new JLabel("v" + version, JLabel.CENTER);
+			versionLabel.setFont(FontManager.getRunescapeSmallFont());
+			versionLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			mainContentPanel.add(versionLabel);
+		}
 
 		// Instructions Link
 		JLabel instructionsLink =
