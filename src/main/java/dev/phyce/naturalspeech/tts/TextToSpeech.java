@@ -181,15 +181,21 @@ public class TextToSpeech {
 
 	public void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
-		speak(voiceID, text, distance, volumeBoostPercent, audioQueueName, NARRATION_QUEUES.contains(audioQueueName));
+		speak(voiceID, text, distance, volumeBoostPercent, audioQueueName, NARRATION_QUEUES.contains(audioQueueName), null);
 	}
 
 	public void speakNarration(VoiceID voiceID, String text, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
-		speak(voiceID, text, 0, 0, audioQueueName, true);
+		speak(voiceID, text, 0, 0, audioQueueName, true, null);
 	}
 
-	private void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName, boolean narration)
+	public void speakBook(VoiceID voiceID, String text, @CheckForNull AudioFolder bookAudio)
+		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speak(voiceID, text, 0, 0, MagicUsernames.BOOK, true, bookAudio);
+	}
+
+	private void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName, boolean narration,
+					   @CheckForNull AudioFolder bookAudio)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
 		assert distance >= 0;
 		try {
@@ -213,7 +219,7 @@ public class TextToSpeech {
 
 			if (isElevenLabs) {
 				ElevenLabsEngine engine = elevenLabsEngine;
-				if (engine != null) engine.speak(text, voiceID, volume, audioQueueName, generation, narration);
+				if (engine != null) engine.speak(text, voiceID, volume, audioQueueName, generation, narration, bookAudio);
 				return;
 			}
 
@@ -222,7 +228,7 @@ public class TextToSpeech {
 
 			List<String> fragments = queued || MagicUsernames.BOOK.equals(audioQueueName) ? List.of(text) : splitSentence(text);
 			for (String sentence : fragments) {
-				piper.speak(sentence, voiceID, volume, audioQueueName, generation, narration);
+				piper.speak(sentence, voiceID, volume, audioQueueName, generation, narration, bookAudio);
 			}
 		} catch (IOException e) {
 			throw new RuntimeException("Error loading " + voiceID, e);
@@ -241,11 +247,11 @@ public class TextToSpeech {
 		return total;
 	}
 
-	public boolean preload(VoiceID voiceID, String text) {
+	public boolean preload(VoiceID voiceID, String text, AudioFolder bookAudio) {
 		ElevenLabsEngine engine = elevenLabsEngine;
-		if (engine == null || voiceID.getEngine() != SpeechEngine.ELEVENLABS || !config.elevenLabsCacheEnabled()) return false;
+		if (engine == null || voiceID.getEngine() != SpeechEngine.ELEVENLABS) return false;
 
-		engine.preload(text, voiceID);
+		engine.preload(text, voiceID, bookAudio);
 		return true;
 	}
 

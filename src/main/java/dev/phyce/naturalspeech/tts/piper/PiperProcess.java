@@ -29,6 +29,9 @@ public class PiperProcess {
 	private boolean audioDone = false;
 	private boolean outputEnded = false;
 	private final Path modelPath;
+	@Getter
+	@CheckForNull
+	private final Float lengthScale;
 	private final Process process;
 	private final BufferedWriter processStdIn;
 	private final Thread processStdInThread;
@@ -38,6 +41,7 @@ public class PiperProcess {
 		piperLocked = new AtomicBoolean(false);
 		piperLocked.set(false);
 		this.modelPath = modelPath;
+		this.lengthScale = lengthScale;
 
 		ProcessBuilder processBuilder = new ProcessBuilder(
 			piperPath.toString(),

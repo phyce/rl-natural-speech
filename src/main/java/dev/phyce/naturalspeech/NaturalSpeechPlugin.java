@@ -9,6 +9,7 @@ import dev.phyce.naturalspeech.books.BookCatalog;
 import dev.phyce.naturalspeech.books.BookLibrary;
 import dev.phyce.naturalspeech.books.BookPreloader;
 import dev.phyce.naturalspeech.books.BookReader;
+import dev.phyce.naturalspeech.books.LibraryAudio;
 import dev.phyce.naturalspeech.books.ReadingControls;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
@@ -44,6 +45,7 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.Filepath;
 import net.runelite.client.util.ImageUtil;
 import org.slf4j.LoggerFactory;
 
@@ -54,6 +56,7 @@ public class NaturalSpeechPlugin extends Plugin {
 
 	private static final String LEGACY_CONFIG_GROUP = "NaturalSpeech";
 	private static final String ELEVENLABS_CACHE_DIRECTORY = "elevenlabs-cache";
+	private static final String LIBRARY_DIRECTORY = "library";
 	private static final long SPEED_SETTLE_MILLIS = 1000;
 
 	//<editor-fold desc="> RuneLite Dependencies">
@@ -185,8 +188,11 @@ public class NaturalSpeechPlugin extends Plugin {
 		}
 
 		try {
-			bookLibrary.load(getPluginDirectory());
-			injector.getInstance(BookCatalog.class).load(getPluginDirectory());
+			Filepath libraryDirectory = getPluginDirectory().joinSegment(LIBRARY_DIRECTORY);
+			libraryDirectory.createDirectories();
+			injector.getInstance(LibraryAudio.class).load(libraryDirectory);
+			bookLibrary.load(libraryDirectory);
+			injector.getInstance(BookCatalog.class).load(libraryDirectory);
 		} catch (IOException e) {
 			log.error("Failed to open the book library directory", e);
 		}

@@ -85,6 +85,15 @@ public class BookLibrary {
 		notifyListeners();
 	}
 
+	public void deleteBook(String title) {
+		synchronized (this) {
+			if (books.remove(title) == null) return;
+
+			save();
+		}
+		notifyListeners();
+	}
+
 	public synchronized TreeMap<Integer, String> getPages(String title) {
 		TreeMap<Integer, String> book = books.get(title);
 		return book == null ? new TreeMap<>() : new TreeMap<>(book);

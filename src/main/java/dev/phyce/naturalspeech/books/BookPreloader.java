@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
+import dev.phyce.naturalspeech.tts.AudioFolder;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import dev.phyce.naturalspeech.tts.VoiceManager;
@@ -21,14 +22,17 @@ public class BookPreloader {
 	private final BookCatalog catalog;
 	private final VoiceManager voiceManager;
 	private final TextToSpeech textToSpeech;
+	private final LibraryAudio libraryAudio;
 	private final Set<String> preloaded = new HashSet<>();
 
 	@Inject
-	public BookPreloader(NaturalSpeechConfig config, BookCatalog catalog, VoiceManager voiceManager, TextToSpeech textToSpeech) {
+	public BookPreloader(NaturalSpeechConfig config, BookCatalog catalog, VoiceManager voiceManager, TextToSpeech textToSpeech,
+						 LibraryAudio libraryAudio) {
 		this.config = config;
 		this.catalog = catalog;
 		this.voiceManager = voiceManager;
 		this.textToSpeech = textToSpeech;
+		this.libraryAudio = libraryAudio;
 	}
 
 	@Subscribe
@@ -50,7 +54,10 @@ public class BookPreloader {
 			if (preloaded.contains(key)) continue;
 
 			List<String> pieces = BookReader.piecesOf(book.getPages().firstEntry().getValue(), voiceID);
-			if (!pieces.isEmpty() && textToSpeech.preload(voiceID, pieces.get(0))) preloaded.add(key);
+			AudioFolder bookAudio = libraryAudio.folderFor(book.getTitle());
+			if (pieces.isEmpty() || bookAudio == null) continue;
+
+			if (textToSpeech.preload(voiceID, pieces.get(0), bookAudio)) preloaded.add(key);
 		}
 	}
 }

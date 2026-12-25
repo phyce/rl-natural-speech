@@ -4,6 +4,7 @@ import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
+import dev.phyce.naturalspeech.tts.AudioFolder;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
 import dev.phyce.naturalspeech.tts.PlaybackGate;
@@ -78,23 +79,22 @@ public class ElevenLabsEngine {
 			new ThreadFactoryBuilder().setNameFormat("ElevenLabs AudioPlayer %d").setDaemon(true).build());
 	}
 
-	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration) {
+	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration,
+					  @CheckForNull AudioFolder bookAudio) {
 		if (taskQueue.size() > MAX_PENDING_TASKS) {
 			log.info("Cleared ElevenLabs queue because queue size is too large. (more than {})", MAX_PENDING_TASKS);
 			taskQueue.clear();
 			unfinishedTasks.clear();
 		}
 
-		SpeechTask task = new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration);
+		SpeechTask task = new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration, bookAudio);
 		unfinishedTasks.add(task);
 		taskQueue.add(task);
 		synthesisExecutor.execute(this::processSpeechTask);
 	}
 
-	public void preload(String text, VoiceID voiceID) {
-		if (!config.elevenLabsCacheEnabled()) return;
-
-		SpeechTask task = new SpeechTask(text, voiceID, 0, PRELOAD_QUEUE, -1, true);
+	public void preload(String text, VoiceID voiceID, AudioFolder bookAudio) {
+		SpeechTask task = new SpeechTask(text, voiceID, 0, PRELOAD_QUEUE, -1, true, bookAudio);
 		synthesisExecutor.execute(() -> synthesize(task));
 	}
 
@@ -138,16 +138,23 @@ public class ElevenLabsEngine {
 		String cacheKey = String.join("|", model, OUTPUT_FORMAT, task.getVoiceID().getId(), task.getText());
 		if (speed != null) cacheKey = "speed=" + speed + "|" + cacheKey;
 
-		if (config.elevenLabsCacheEnabled()) {
-			byte[] cached = cache.get(cacheKey);
-			if (cached != null) return cached;
+		AudioFolder savedAudio = savedAudioFor(task);
+		if (savedAudio != null) {
+			byte[] saved = savedAudio.get(cacheKey);
+			if (saved != null) return saved;
 		}
 
 		byte[] audioClip = request(task, model, speed);
-		if (audioClip != null && config.elevenLabsCacheEnabled()) {
-			cache.put(cacheKey, audioClip);
+		if (audioClip != null && savedAudio != null) {
+			savedAudio.put(cacheKey, audioClip);
 		}
 		return audioClip;
+	}
+
+	@CheckForNull
+	private AudioFolder savedAudioFor(SpeechTask task) {
+		if (task.getBookAudio() != null) return task.getBookAudio();
+		return config.elevenLabsCacheEnabled() ? cache : null;
 	}
 
 	@CheckForNull
@@ -301,5 +308,7 @@ public class ElevenLabsEngine {
 		String audioQueueName;
 		int generation;
 		boolean narration;
+		@CheckForNull
+		AudioFolder bookAudio;
 	}
 }

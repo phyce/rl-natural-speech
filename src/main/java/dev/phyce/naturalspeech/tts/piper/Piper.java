@@ -1,5 +1,6 @@
 package dev.phyce.naturalspeech.tts.piper;
 
+import dev.phyce.naturalspeech.tts.AudioFolder;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
 import dev.phyce.naturalspeech.tts.ModelRepository;
@@ -117,13 +118,29 @@ public class Piper {
 		while (!processPiperTaskThread.isInterrupted()) {
 			try {
 				PiperTask task = piperTaskQueue.take();
-				byte[] audioClip = generateAudio(task);
+				byte[] audioClip = savedAudio(task);
+				if (audioClip == null) audioClip = generateAudio(task);
 				if (audioClip != null && audioClip.length > 0) queueAudio(task, audioClip);
 				unfinishedTasks.remove(task);
 			} catch (InterruptedException e) {
 				return;
 			}
 		}
+	}
+
+	@CheckForNull
+	private byte[] savedAudio(PiperTask task) {
+		AudioFolder bookAudio = task.getBookAudio();
+		return bookAudio == null ? null : bookAudio.get(audioKey(task, lengthScale));
+	}
+
+	private void saveAudio(PiperTask task, PiperProcess process, byte[] audioClip) {
+		AudioFolder bookAudio = task.getBookAudio();
+		if (bookAudio != null && audioClip.length > 0) bookAudio.put(audioKey(task, process.getLengthScale()), audioClip);
+	}
+
+	private static String audioKey(PiperTask task, @CheckForNull Float lengthScale) {
+		return String.join("|", task.getVoiceID().toString(), String.valueOf(lengthScale), task.getText());
 	}
 
 	@CheckForNull
@@ -134,6 +151,7 @@ public class Piper {
 			try {
 				byte[] audioClip = process.generateAudio(task.getText(), task.getVoiceID().getPiperVoiceID());
 				triggerOnPiperProcessDone(process);
+				saveAudio(task, process, audioClip);
 				return audioClip;
 			} catch (IOException e) {
 				boolean replacedByRestart = !processMap.remove(process.getPid(), process);
@@ -221,10 +239,11 @@ public class Piper {
 	}
 
 	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName) throws IOException {
-		speak(text, voiceID, volume, audioQueueName, -1, false);
+		speak(text, voiceID, volume, audioQueueName, -1, false, null);
 	}
 
-	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration) throws IOException {
+	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration,
+		@CheckForNull AudioFolder bookAudio) throws IOException {
 		if (countAlive() == 0) {
 			throw new IOException("No active PiperProcess instances running for " + voiceID.getModelName());
 		}
@@ -234,7 +253,7 @@ public class Piper {
 			clearQueue();
 		}
 
-		PiperTask task = new PiperTask(text, voiceID, volume, audioQueueName, generation, narration);
+		PiperTask task = new PiperTask(text, voiceID, volume, audioQueueName, generation, narration, bookAudio);
 		unfinishedTasks.add(task);
 		piperTaskQueue.add(task);
 	}
@@ -355,6 +374,8 @@ public class Piper {
 		String audioQueueName;
 		int generation;
 		boolean narration;
+		@CheckForNull
+		AudioFolder bookAudio;
 	}
 
 	public interface PiperProcessLifetimeListener {

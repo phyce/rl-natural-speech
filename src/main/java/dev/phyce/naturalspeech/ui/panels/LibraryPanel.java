@@ -3,6 +3,7 @@ package dev.phyce.naturalspeech.ui.panels;
 import com.google.inject.Inject;
 import dev.phyce.naturalspeech.books.BookLibrary;
 import dev.phyce.naturalspeech.books.BookReader;
+import dev.phyce.naturalspeech.books.LibraryAudio;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -10,6 +11,7 @@ import java.awt.Insets;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -28,7 +30,7 @@ public class LibraryPanel extends PluginPanel {
 	private final Runnable refreshListener = () -> SwingUtilities.invokeLater(this::refresh);
 
 	@Inject
-	public LibraryPanel(BookLibrary library, BookReader bookReader, ClientThread clientThread) {
+	public LibraryPanel(BookLibrary library, LibraryAudio libraryAudio, BookReader bookReader, ClientThread clientThread) {
 		this.library = library;
 		this.bookReader = bookReader;
 		this.clientThread = clientThread;
@@ -38,6 +40,13 @@ public class LibraryPanel extends PluginPanel {
 		titleLabel.setBorder(new EmptyBorder(1, 0, 1, 0));
 		add(titleLabel);
 		add(hintLabel("Books, letters and notes you open in the game are kept here, with every page you turned to."));
+
+		JButton clearCacheButton = new JButton("Clear cache");
+		clearCacheButton.setToolTipText("Delete the saved audio of every book");
+		clearCacheButton.addActionListener(event -> {
+			if (confirm("Delete the saved audio of every book?", "Clear cache")) libraryAudio.clear();
+		});
+		add(clearCacheButton);
 
 		rows.setOpaque(false);
 		add(rows);
@@ -99,12 +108,25 @@ public class LibraryPanel extends PluginPanel {
 			buttons.add(nextPageButton);
 		}
 
+		JButton deleteButton = new JButton("Delete");
+		deleteButton.setMargin(new Insets(2, 6, 2, 6));
+		deleteButton.addActionListener(event -> {
+			if (!confirm("Delete " + book.getTitle() + " and its saved audio?", "Delete")) return;
+
+			clientThread.invokeLater(() -> bookReader.deleteBook(book.getTitle()));
+		});
+		buttons.add(deleteButton);
+
 		JPanel row = new JPanel(new BorderLayout(6, 0));
 		row.setBorder(new EmptyBorder(6, 6, 6, 6));
 		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		row.add(text, BorderLayout.CENTER);
 		row.add(buttons, BorderLayout.EAST);
 		return row;
+	}
+
+	private boolean confirm(String question, String title) {
+		return JOptionPane.showConfirmDialog(this, question, title, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
 	}
 
 	private static JLabel hintLabel(String text) {

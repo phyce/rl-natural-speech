@@ -117,6 +117,7 @@ public class BookReader {
 	private final VoiceManager voiceManager;
 	private final BookLibrary library;
 	private final BookCatalog catalog;
+	private final LibraryAudio libraryAudio;
 	private final ClientThread clientThread;
 	private final Deque<Fragment> pendingFragments = new ArrayDeque<>();
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -153,7 +154,7 @@ public class BookReader {
 
 	@Inject
 	public BookReader(Client client, ClientThread clientThread, NaturalSpeechConfig config, TextToSpeech textToSpeech,
-					  VoiceManager voiceManager, BookLibrary library, BookCatalog catalog) {
+					  VoiceManager voiceManager, BookLibrary library, BookCatalog catalog, LibraryAudio libraryAudio) {
 		this.client = client;
 		this.clientThread = clientThread;
 		this.config = config;
@@ -161,6 +162,7 @@ public class BookReader {
 		this.voiceManager = voiceManager;
 		this.library = library;
 		this.catalog = catalog;
+		this.libraryAudio = libraryAudio;
 	}
 
 	@CheckForNull
@@ -202,6 +204,12 @@ public class BookReader {
 		readingTitle = null;
 		readingVoice = null;
 		changed();
+	}
+
+	public void deleteBook(String title) {
+		if (title.equals(readingTitle)) stop();
+		library.deleteBook(title);
+		libraryAudio.deleteBook(title);
 	}
 
 	public void skipPage() {
@@ -411,7 +419,7 @@ public class BookReader {
 		sentPage = fragment.getPage();
 		sentFragment = fragment;
 		try {
-			textToSpeech.speak(voiceID, fragment.getText(), 0, MagicUsernames.BOOK);
+			textToSpeech.speakBook(voiceID, fragment.getText(), libraryAudio.folderFor(readingTitle));
 		} catch (RuntimeException e) {
 			log.debug("Stopped reading {}, its voice is no longer available", readingTitle, e);
 			stop();

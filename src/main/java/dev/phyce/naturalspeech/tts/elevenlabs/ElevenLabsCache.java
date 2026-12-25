@@ -1,52 +1,33 @@
 package dev.phyce.naturalspeech.tts.elevenlabs;
 
-import com.google.common.hash.Hashing;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
+import dev.phyce.naturalspeech.tts.AudioFolder;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.annotation.CheckForNull;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.util.Filepath;
 
 @Slf4j
-public class ElevenLabsCache {
-	private static final String EXTENSION = ".pcm";
-
-	private final Filepath directory;
+public class ElevenLabsCache extends AudioFolder {
 	private final NaturalSpeechConfig config;
 
 	public ElevenLabsCache(Filepath directory, NaturalSpeechConfig config) {
-		this.directory = directory;
+		super(directory);
 		this.config = config;
 	}
 
-	@CheckForNull
-	public byte[] get(String key) {
-		Filepath file = fileFor(key);
-		if (!file.isFile()) return null;
-
-		try (InputStream inputStream = file.openInputStream()) {
-			return inputStream.readAllBytes();
-		} catch (IOException e) {
-			log.debug("Failed to read cached ElevenLabs audio {}", file, e);
-			return null;
-		}
-	}
-
+	@Override
 	public void put(String key, byte[] audio) {
+		super.put(key, audio);
 		try {
-			directory.createDirectories();
-			fileFor(key).write(audio);
 			trim();
 		} catch (IOException e) {
-			log.warn("Failed to cache ElevenLabs audio", e);
+			log.warn("Failed to trim the ElevenLabs cache", e);
 		}
 	}
 
@@ -85,10 +66,6 @@ public class ElevenLabsCache {
 			}
 		}
 		return cachedFiles;
-	}
-
-	private Filepath fileFor(String key) {
-		return directory.joinSegment(Hashing.sha256().hashString(key, StandardCharsets.UTF_8) + EXTENSION);
 	}
 
 	@Value
