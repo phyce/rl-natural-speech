@@ -625,7 +625,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=4,
 		keyName=ConfigKeys.MUTE_MASTERING_MIXOLOGY,
 		name="Mastering Mixology",
-		description="Do not read game messages in the Mastering Mixology lab.",
+		description="Do not read game messages and rewards in the Mastering Mixology lab.",
 		section=muteOptionsSection
 	)
 	default boolean muteMasteringMixology() {

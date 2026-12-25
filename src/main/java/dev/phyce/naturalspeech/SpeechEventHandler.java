@@ -35,6 +35,7 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.OverheadTextChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.NpcID;
 import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.InterfaceID;
 import net.runelite.api.widgets.Widget;
@@ -301,6 +302,7 @@ public class SpeechEventHandler {
 			NPC npc = (NPC) event.getActor();
 
 			if (isBossNpc(npc)) return;
+			if (isMasteringMixologyRewardMuted(npc)) return;
 			if (BossRegions.inBossRegion(client)) return;
 			if (!muteManager.isNpcAllowed(npc)) return;
 			if (duplicateSuppressor.shouldSuppress("npc:" + npc.getName(), event.getOverheadText())) return;
@@ -550,6 +552,10 @@ public class SpeechEventHandler {
 		if (!config.muteMasteringMixology() || message.getType() != ChatMessageType.GAMEMESSAGE) return false;
 		if (client.getLocalPlayer() == null) return false;
 		return inMasteringMixology(client.getLocalPlayer().getWorldLocation());
+	}
+
+	private boolean isMasteringMixologyRewardMuted(NPC npc) {
+		return config.muteMasteringMixology() && npc.getId() == NpcID.MM_LAB_CONVEYOR_CHATTER;
 	}
 
 	public boolean isMessageTypeDisabledInConfig(ChatMessage message) {
