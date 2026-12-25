@@ -10,6 +10,7 @@ import java.io.StringReader;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -38,6 +39,7 @@ public class BookCatalog {
 	private static final Duration REFRESH_AFTER = Duration.ofDays(1);
 	private static final Pattern SENTENCE_END = Pattern.compile("[.!?\\n]+");
 	private static final int MINIMUM_PROBE_CHARACTERS = 24;
+	private static final int MINIMUM_SENTENCE_CHARACTERS = 4;
 	private static final int MAXIMUM_PROBES = 5;
 	private static final int PAGE_START_CHARACTERS = 40;
 
@@ -70,31 +72,30 @@ public class BookCatalog {
 
 	@CheckForNull
 	public CatalogMatch find(String shownText) {
-		List<String> probes = new ArrayList<>();
-		for (String sentence : SENTENCE_END.split(shownText)) {
-			String normalized = normalize(sentence);
-			if (normalized.length() >= MINIMUM_PROBE_CHARACTERS) probes.add(normalized);
-		}
+		List<String> probes = sentencesOf(shownText, MINIMUM_PROBE_CHARACTERS);
 		if (probes.isEmpty()) return null;
 
 		probes.sort(Comparator.comparingInt(String::length).reversed());
 		probes = probes.subList(0, Math.min(MAXIMUM_PROBES, probes.size()));
 
-		CatalogBook best = null;
-		int bestCount = 0;
+		List<CatalogBook> candidates = new ArrayList<>();
+		int bestCount = 1;
 		for (CatalogBook book : books) {
-			int count = 0;
-			for (String probe : probes) {
-				if (book.getNormalizedText().contains(probe)) count++;
-			}
-			if (count > bestCount) {
-				best = book;
-				bestCount = count;
-			}
-		}
-		if (best == null || bestCount * 2 < probes.size()) return null;
+			int count = book.countContained(probes);
+			if (count < bestCount) continue;
 
-		return new CatalogMatch(best.getTitle(), best.numberedPages(), best.pageContaining(probes));
+			if (count > bestCount) candidates.clear();
+			bestCount = count;
+			candidates.add(book);
+		}
+		if (candidates.isEmpty() || bestCount * 2 < probes.size()) return null;
+
+		List<String> sentences = sentencesOf(shownText, MINIMUM_SENTENCE_CHARACTERS);
+		CatalogBook best = Collections.max(candidates, Comparator
+			.comparingInt((CatalogBook book) -> book.countContained(sentences))
+			.thenComparingInt(book -> -book.getNormalizedText().length()));
+		CatalogPosition position = best.positionOf(shownText);
+		return new CatalogMatch(best.getTitle(), best.numberedPages(), position == null ? 1 : position.getPage());
 	}
 
 	@CheckForNull
@@ -105,29 +106,19 @@ public class BookCatalog {
 
 	@CheckForNull
 	public CatalogPosition positionOf(String title, String shownText) {
-		CatalogBook book = null;
-		for (CatalogBook candidate : books) {
-			if (candidate.getTitle().equals(title)) {
-				book = candidate;
-				break;
-			}
-		}
-		if (book == null) return null;
-
-		List<String> probes = new ArrayList<>();
-		String shownStart = normalize(shownText);
-		probes.add(shownStart.substring(0, Math.min(PAGE_START_CHARACTERS, shownStart.length())));
-		for (String sentence : SENTENCE_END.split(shownText)) probes.add(normalize(sentence));
-
-		for (String probe : probes) {
-			if (probe.length() < MINIMUM_PROBE_CHARACTERS) continue;
-
-			for (int index = 0; index < book.getPages().size(); index++) {
-				int offset = normalize(book.getPages().get(index)).indexOf(probe);
-				if (offset >= 0) return new CatalogPosition(index + 1, offset);
-			}
+		for (CatalogBook book : books) {
+			if (book.getTitle().equals(title)) return book.positionOf(shownText);
 		}
 		return null;
+	}
+
+	private static List<String> sentencesOf(String text, int minimumCharacters) {
+		List<String> sentences = new ArrayList<>();
+		for (String sentence : SENTENCE_END.split(text)) {
+			String normalized = normalize(sentence);
+			if (normalized.length() >= minimumCharacters) sentences.add(normalized);
+		}
+		return sentences;
 	}
 
 	private boolean isOutdated(Filepath file) {
@@ -225,13 +216,32 @@ public class BookCatalog {
 			return numbered;
 		}
 
-		int pageContaining(List<String> probes) {
+		int countContained(List<String> sentences) {
+			int count = 0;
+			for (String sentence : sentences) {
+				if (normalizedText.contains(sentence)) count++;
+			}
+			return count;
+		}
+
+		@CheckForNull
+		CatalogPosition positionOf(String shownText) {
+			String shown = normalize(shownText);
+			List<String> probes = sentencesOf(shownText, MINIMUM_PROBE_CHARACTERS);
+			if (shown.length() >= MINIMUM_PROBE_CHARACTERS) {
+				probes.add(0, shown.substring(0, Math.min(PAGE_START_CHARACTERS, shown.length())));
+			}
+
 			for (String probe : probes) {
 				for (int index = 0; index < pages.size(); index++) {
-					if (normalize(pages.get(index)).contains(probe)) return index + 1;
+					int offset = normalize(pages.get(index)).indexOf(probe);
+					if (offset < 0) continue;
+
+					while (offset == 0 && index > 0 && shown.contains(normalize(pages.get(index - 1)))) index--;
+					return new CatalogPosition(index + 1, offset);
 				}
 			}
-			return 1;
+			return null;
 		}
 	}
 
