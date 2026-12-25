@@ -57,17 +57,17 @@ public class BookCatalog {
 		this.executor = executor;
 	}
 
-	public void load(Filepath directory) {
+	public void load(Filepath directory, Runnable onLoaded) {
 		Filepath file = directory.joinSegment(CATALOG_FILE);
 		executor.execute(() -> {
 			if (file.exists()) {
 				try (Reader reader = file.openReader()) {
-					read(reader);
+					if (read(reader)) onLoaded.run();
 				} catch (IOException | JsonParseException e) {
 					log.error("Failed to read the book catalog from {}", file, e);
 				}
 			}
-			if (isOutdated(file)) download(file);
+			if (isOutdated(file)) download(file, onLoaded);
 		});
 	}
 
@@ -146,7 +146,7 @@ public class BookCatalog {
 		}
 	}
 
-	private void download(Filepath file) {
+	private void download(Filepath file, Runnable onLoaded) {
 		Request request = new Request.Builder().url(CATALOG_URL).build();
 		httpClient.newCall(request).enqueue(new Callback() {
 			@Override
@@ -163,7 +163,10 @@ public class BookCatalog {
 					}
 
 					String json = body.string();
-					if (read(new StringReader(json))) file.write(json);
+					if (!read(new StringReader(json))) return;
+
+					onLoaded.run();
+					file.write(json);
 				} catch (IOException | JsonParseException e) {
 					log.debug("Failed to update the book catalog", e);
 				}

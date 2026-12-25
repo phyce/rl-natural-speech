@@ -116,6 +116,25 @@ public class BookLibrary {
 		notifyListeners();
 	}
 
+	public void findMissingKinds(BookCatalog catalog) {
+		synchronized (this) {
+			boolean changed = false;
+			for (Map.Entry<String, TreeMap<Integer, String>> book : books.entrySet()) {
+				if (kinds.containsKey(book.getKey())) continue;
+
+				BookCatalog.CatalogMatch match = catalog.find(String.join("\n", book.getValue().values()));
+				if (match == null) continue;
+
+				kinds.put(book.getKey(), match.getKind());
+				changed = true;
+			}
+			if (!changed) return;
+
+			save();
+		}
+		notifyListeners();
+	}
+
 	public void deleteBook(String title) {
 		synchronized (this) {
 			if (books.remove(title) == null) return;
