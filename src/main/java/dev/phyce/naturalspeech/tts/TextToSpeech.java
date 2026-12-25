@@ -181,17 +181,17 @@ public class TextToSpeech {
 
 	public void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
-		speak(voiceID, text, distance, volumeBoostPercent, audioQueueName, NARRATION_QUEUES.contains(audioQueueName), null);
+		speak(voiceID, text, distance, volumeBoostPercent, audioQueueName, NARRATION_QUEUES.contains(audioQueueName), null, null);
 	}
 
 	public void speakNarration(VoiceID voiceID, String text, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
-		speak(voiceID, text, 0, 0, audioQueueName, true, null);
+		speak(voiceID, text, 0, 0, audioQueueName, true, null, null);
 	}
 
-	public void speakBook(VoiceID voiceID, String text, @CheckForNull AudioFolder bookAudio)
+	public void speakBook(VoiceID voiceID, String text, @CheckForNull AudioFolder bookAudio, SpeechFailureListener failureListener)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
-		speak(voiceID, text, 0, 0, MagicUsernames.BOOK, true, bookAudio);
+		speak(voiceID, text, 0, 0, MagicUsernames.BOOK, true, bookAudio, failureListener);
 	}
 
 	public void setReadingBook(boolean readingBook) {
@@ -199,7 +199,7 @@ public class TextToSpeech {
 	}
 
 	private void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName, boolean narration,
-					   @CheckForNull AudioFolder bookAudio)
+					   @CheckForNull AudioFolder bookAudio, @CheckForNull SpeechFailureListener failureListener)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
 		assert distance >= 0;
 		try {
@@ -223,7 +223,9 @@ public class TextToSpeech {
 
 			if (isElevenLabs) {
 				ElevenLabsEngine engine = elevenLabsEngine;
-				if (engine != null) engine.speak(text, voiceID, volume, audioQueueName, generation, narration, bookAudio);
+				if (engine != null) {
+					engine.speak(text, voiceID, volume, audioQueueName, generation, narration, bookAudio, failureListener);
+				}
 				return;
 			}
 

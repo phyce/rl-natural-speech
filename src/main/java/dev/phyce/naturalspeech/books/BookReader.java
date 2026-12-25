@@ -6,6 +6,7 @@ import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
 import dev.phyce.naturalspeech.tts.MagicUsernames;
+import dev.phyce.naturalspeech.tts.SpeechFailureListener;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import dev.phyce.naturalspeech.tts.VoiceManager;
@@ -150,6 +151,9 @@ public class BookReader {
 	@CheckForNull
 	private Fragment sentFragment;
 	@CheckForNull
+	private volatile FragmentFailure fragmentFailure;
+	private long retryAtMillis;
+	@CheckForNull
 	private String finishedTitle;
 
 	@Inject
@@ -197,6 +201,8 @@ public class BookReader {
 	public void stop() {
 		pendingFragments.clear();
 		sentFragment = null;
+		fragmentFailure = null;
+		retryAtMillis = 0;
 		finishedTitle = null;
 		textToSpeech.silenceQueue(MagicUsernames.BOOK);
 		if (readingTitle == null) return;
@@ -408,8 +414,14 @@ public class BookReader {
 
 	private void feed() {
 		VoiceID voiceID = readingVoice;
-		if (readingTitle == null || voiceID == null) return;
+		if (readingTitle == null || voiceID == null || System.currentTimeMillis() < retryAtMillis) return;
 		if (textToSpeech.pendingAudioCount(MagicUsernames.BOOK) > 0) return;
+
+		FragmentFailure failure = fragmentFailure;
+		if (failure != null && failure.getFragment() == sentFragment) {
+			recoverFrom(failure);
+			return;
+		}
 
 		audiblePage = sentPage;
 		Fragment fragment = pendingFragments.poll();
@@ -421,11 +433,37 @@ public class BookReader {
 		sentPage = fragment.getPage();
 		sentFragment = fragment;
 		try {
-			textToSpeech.speakBook(voiceID, fragment.getText(), libraryAudio.folderFor(readingTitle));
+			textToSpeech.speakBook(voiceID, fragment.getText(), libraryAudio.folderFor(readingTitle), failureListenerFor(fragment));
 		} catch (RuntimeException e) {
 			log.debug("Stopped reading {}, its voice is no longer available", readingTitle, e);
 			stop();
 		}
+	}
+
+	private void recoverFrom(FragmentFailure failure) {
+		if (!failure.isRetryable()) {
+			if (!textToSpeech.isAudioQueuePlaying(MagicUsernames.BOOK)) stop();
+			return;
+		}
+
+		fragmentFailure = null;
+		sentFragment = null;
+		retryAtMillis = failure.getRetryAtMillis();
+		pendingFragments.addFirst(failure.getFragment());
+	}
+
+	private SpeechFailureListener failureListenerFor(Fragment fragment) {
+		return new SpeechFailureListener() {
+			@Override
+			public void onTooManyRequests(long retryAtMillis) {
+				fragmentFailure = new FragmentFailure(fragment, true, retryAtMillis);
+			}
+
+			@Override
+			public void onFailed() {
+				fragmentFailure = new FragmentFailure(fragment, false, 0);
+			}
+		};
 	}
 
 	private void finish() {
@@ -664,6 +702,13 @@ public class BookReader {
 	private static class Fragment {
 		int page;
 		String text;
+	}
+
+	@Value
+	private static class FragmentFailure {
+		Fragment fragment;
+		boolean retryable;
+		long retryAtMillis;
 	}
 
 	@Value

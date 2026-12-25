@@ -8,6 +8,7 @@ import dev.phyce.naturalspeech.tts.AudioFolder;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
 import dev.phyce.naturalspeech.tts.PlaybackGate;
+import dev.phyce.naturalspeech.tts.SpeechFailureListener;
 import dev.phyce.naturalspeech.tts.SpeechSpeed;
 import dev.phyce.naturalspeech.tts.VoiceID;
 import java.io.IOException;
@@ -80,22 +81,28 @@ public class ElevenLabsEngine {
 	}
 
 	public void speak(String text, VoiceID voiceID, float volume, String audioQueueName, int generation, boolean narration,
-					  @CheckForNull AudioFolder bookAudio) {
+					  @CheckForNull AudioFolder bookAudio, @CheckForNull SpeechFailureListener failureListener) {
 		if (taskQueue.size() > MAX_PENDING_TASKS) {
 			log.info("Cleared ElevenLabs queue because queue size is too large. (more than {})", MAX_PENDING_TASKS);
 			taskQueue.clear();
 			unfinishedTasks.clear();
 		}
 
-		SpeechTask task = new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration, bookAudio);
+		SpeechTask task = new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration, bookAudio, failureListener);
 		unfinishedTasks.add(task);
 		taskQueue.add(task);
 		synthesisExecutor.execute(this::processSpeechTask);
 	}
 
 	public void preload(String text, VoiceID voiceID, AudioFolder bookAudio) {
-		SpeechTask task = new SpeechTask(text, voiceID, 0, PRELOAD_QUEUE, -1, true, bookAudio);
-		synthesisExecutor.execute(() -> synthesize(task));
+		SpeechTask task = new SpeechTask(text, voiceID, 0, PRELOAD_QUEUE, -1, true, bookAudio, null);
+		synthesisExecutor.execute(() -> {
+			try {
+				synthesize(task);
+			} catch (TooManyRequestsException e) {
+				log.debug("Skipped preparing a book, too many requests");
+			}
+		});
 	}
 
 	private void processSpeechTask() {
@@ -112,8 +119,19 @@ public class ElevenLabsEngine {
 	private void synthesizeAndQueue(SpeechTask task) {
 		if (isStale(task)) return;
 
-		byte[] audioClip = synthesize(task);
-		if (audioClip == null || audioClip.length == 0) return;
+		byte[] audioClip;
+		try {
+			audioClip = synthesize(task);
+		} catch (TooManyRequestsException e) {
+			log.debug("Skipped an ElevenLabs line, too many requests");
+			if (task.getFailureListener() != null && !isStale(task)) task.getFailureListener().onTooManyRequests(pausedUntilMillis);
+			return;
+		}
+		if (audioClip == null) {
+			if (task.getFailureListener() != null && !isStale(task)) task.getFailureListener().onFailed();
+			return;
+		}
+		if (audioClip.length == 0) return;
 
 		if (isStale(task)) {
 			log.trace("Dropping stale audio for {} (gen {} != current {})",
@@ -132,7 +150,7 @@ public class ElevenLabsEngine {
 	}
 
 	@CheckForNull
-	private byte[] synthesize(SpeechTask task) {
+	private byte[] synthesize(SpeechTask task) throws TooManyRequestsException {
 		String model = task.getVoiceID().getModelName();
 		Float speed = SpeechSpeed.elevenLabsSpeed(config.elevenLabsSpeed());
 		String cacheKey = String.join("|", model, OUTPUT_FORMAT, task.getVoiceID().getId(), task.getText());
@@ -158,14 +176,11 @@ public class ElevenLabsEngine {
 	}
 
 	@CheckForNull
-	private byte[] request(SpeechTask task, String model, @CheckForNull Float speed) {
+	private byte[] request(SpeechTask task, String model, @CheckForNull Float speed) throws TooManyRequestsException {
 		String apiKey = config.elevenLabsApiKey().trim();
 		if (apiKey.isEmpty()) return null;
 
-		if (System.currentTimeMillis() < pausedUntilMillis) {
-			log.debug("Skipping an ElevenLabs line, too many requests");
-			return null;
-		}
+		if (System.currentTimeMillis() < pausedUntilMillis) throw new TooManyRequestsException();
 
 		JsonObject body = new JsonObject();
 		body.addProperty("text", task.getText());
@@ -193,6 +208,7 @@ public class ElevenLabsEngine {
 			ResponseBody responseBody = response.body();
 			if (!response.isSuccessful() || responseBody == null) {
 				reportHttpFailure(task, model, response.code(), responseBody == null ? "" : responseBody.string());
+				if (response.code() == HTTP_TOO_MANY_REQUESTS) throw new TooManyRequestsException();
 				return null;
 			}
 			return responseBody.bytes();
@@ -310,5 +326,9 @@ public class ElevenLabsEngine {
 		boolean narration;
 		@CheckForNull
 		AudioFolder bookAudio;
+		@CheckForNull
+		SpeechFailureListener failureListener;
 	}
+
+	private static class TooManyRequestsException extends Exception {}
 }
