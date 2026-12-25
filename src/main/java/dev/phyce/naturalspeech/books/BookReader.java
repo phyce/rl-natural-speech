@@ -680,7 +680,7 @@ public class BookReader {
 	}
 
 	private static String cleanText(String text) {
-		return Text.sanitizeMultilineText(text).trim();
+		return TextUtil.stripChatTags(text);
 	}
 
 	private static ReadableInterface spread(int groupId, int title, int leftNumber, int leftText, int rightNumber, int rightText) {

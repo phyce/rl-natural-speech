@@ -256,7 +256,7 @@ public class SpeechEventHandler {
 				Widget textWidget = client.getWidget(textComponent);
 				if (textWidget == null || textWidget.isHidden() || textWidget.getText() == null) return;
 
-				String text = Text.sanitizeMultilineText(textWidget.getText());
+				String text = TextUtil.stripChatTags(textWidget.getText());
 				if (text.isBlank()) return;
 				if (config.dialogTextReplacementsEnabled()) {
 					text = textToSpeech.expandShortenedPhrases(text);
