@@ -203,6 +203,7 @@ public class BookReader {
 
 		readingTitle = null;
 		readingVoice = null;
+		textToSpeech.setReadingBook(false);
 		changed();
 	}
 
@@ -341,6 +342,7 @@ public class BookReader {
 
 		readingTitle = title;
 		readingVoice = voiceID;
+		textToSpeech.setReadingBook(true);
 		lastQueuedPage = fromPage;
 		queuePagesFrom(fromPage);
 		Fragment first = pendingFragments.peek();
@@ -430,6 +432,7 @@ public class BookReader {
 		finishedTitle = readingTitle;
 		readingTitle = null;
 		readingVoice = null;
+		textToSpeech.setReadingBook(false);
 		changed();
 	}
 

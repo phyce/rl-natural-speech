@@ -10,7 +10,7 @@ public class PlaybackGate {
 
 	private static final Hold PASSTHROUGH = () -> {};
 	private static final Set<String> UNQUEUED = Set.of(MagicUsernames.DIALOG, MagicUsernames.VOICE_EXPLORER, MagicUsernames.BOOK);
-	private static final long NARRATION_HOLD_MILLIS = 2000;
+	private static final long BETWEEN_BOOK_PIECES_MILLIS = 2000;
 	private static final float SILENT_VOLUME = -80f;
 
 	private final ReentrantLock lock = new ReentrantLock(true);
@@ -19,7 +19,8 @@ public class PlaybackGate {
 	private final BooleanSupplier muteOthersDuringNarration;
 	private final IntSupplier othersVolumeDuringNarration;
 	private final AtomicInteger narrationsPlaying = new AtomicInteger();
-	private volatile long narrationEndedAt;
+	private volatile boolean readingBook;
+	private volatile long bookPieceEndedAt;
 
 	public PlaybackGate(BooleanSupplier enabled, IntSupplier maxQueueSize,
 						BooleanSupplier muteOthersDuringNarration, IntSupplier othersVolumeDuringNarration) {
@@ -52,9 +53,13 @@ public class PlaybackGate {
 		narrationsPlaying.incrementAndGet();
 	}
 
-	public void narrationFinished() {
-		narrationEndedAt = System.currentTimeMillis();
+	public void narrationFinished(String queueName) {
+		if (MagicUsernames.BOOK.equals(queueName)) bookPieceEndedAt = System.currentTimeMillis();
 		narrationsPlaying.decrementAndGet();
+	}
+
+	public void setReadingBook(boolean readingBook) {
+		this.readingBook = readingBook;
 	}
 
 	public float otherVoiceVolume(float volume) {
@@ -69,7 +74,8 @@ public class PlaybackGate {
 	}
 
 	private boolean isNarrating() {
-		return narrationsPlaying.get() > 0 || System.currentTimeMillis() - narrationEndedAt < NARRATION_HOLD_MILLIS;
+		if (narrationsPlaying.get() > 0) return true;
+		return readingBook && System.currentTimeMillis() - bookPieceEndedAt < BETWEEN_BOOK_PIECES_MILLIS;
 	}
 
 	public interface Hold extends AutoCloseable {

@@ -88,7 +88,7 @@ public class AudioPlayer {
 		try {
 			play(audioData, volume, queueName, narration);
 		} finally {
-			if (narration) playbackGate.narrationFinished();
+			if (narration) playbackGate.narrationFinished(queueName);
 		}
 	}
 

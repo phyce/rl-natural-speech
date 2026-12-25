@@ -194,6 +194,10 @@ public class TextToSpeech {
 		speak(voiceID, text, 0, 0, MagicUsernames.BOOK, true, bookAudio);
 	}
 
+	public void setReadingBook(boolean readingBook) {
+		playbackGate.setReadingBook(readingBook);
+	}
+
 	private void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName, boolean narration,
 					   @CheckForNull AudioFolder bookAudio)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
