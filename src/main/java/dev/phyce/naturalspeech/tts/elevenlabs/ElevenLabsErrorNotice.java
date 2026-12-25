@@ -39,6 +39,8 @@ public class ElevenLabsErrorNotice {
 	}
 
 	public void reset() {
+		if (latestError == null) return;
+
 		latestError = null;
 		notifyListeners();
 	}

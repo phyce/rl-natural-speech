@@ -212,7 +212,9 @@ public class ElevenLabsEngine {
 				if (response.code() == HTTP_TOO_MANY_REQUESTS) throw new TooManyRequestsException();
 				return null;
 			}
-			return responseBody.bytes();
+			byte[] audioClip = responseBody.bytes();
+			errorNotice.reset();
+			return audioClip;
 		} catch (IOException e) {
 			if (!call.isCanceled()) {
 				errorNotice.error("ElevenLabs error: " + ElevenLabsErrors.describe(e), null,

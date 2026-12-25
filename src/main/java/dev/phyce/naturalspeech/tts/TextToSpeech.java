@@ -576,6 +576,7 @@ public class TextToSpeech {
 	}
 
 	public void refreshElevenLabsVoices() {
+		elevenLabsErrorNotice.reset();
 		elevenLabsVoiceRepository.refresh();
 	}
 
