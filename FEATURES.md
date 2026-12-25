@@ -16,7 +16,7 @@ While the narrator talks, other voices can be made quieter with the `Other voice
 
 ### Books and Library
 
-Open a book, letter, note or scroll in the game and press `Read aloud` to hear it in the narrator voice, or `Play this page` to start from the page you are on. Turn on `Read books aloud` to start reading as soon as you open one. Your books are stored in your `Library` collection, where you can replay them whenever you want. The buttons can be hidden with `Show Read aloud button`, and `Save books to Library` can be turned off.
+Open a book, letter, note or scroll in the game and press `Read aloud` to hear it in the narrator voice, or `Play this page` to start from the page you are on. Turn on `Auto read books on open` to start reading as soon as you open one. Your books are stored in your `Library` collection, where you can replay them whenever you want. The buttons can be hidden with `Show Read aloud button`, and `Save books to Library` can be turned off.
 
 ### Vast Customization
 

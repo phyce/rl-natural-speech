@@ -317,7 +317,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigItem(
 		position=1,
 		keyName=ConfigKeys.READ_BOOKS_ALOUD,
-		name="Read books aloud",
+		name="Auto read books on open",
 		description="Start reading a book, letter or note aloud when you open it",
 		section=narratorSection
 	)
