@@ -27,6 +27,7 @@ public class PiperProcess {
 	private final AtomicBoolean piperLocked;
 	private final ByteArrayOutputStream streamCapture = new ByteArrayOutputStream();
 	private boolean audioDone = false;
+	private boolean outputEnded = false;
 	private final Path modelPath;
 	private final Process process;
 	private final BufferedWriter processStdIn;
@@ -119,6 +120,11 @@ public class PiperProcess {
 			}
 		} catch (IOException e) {
 			log.error("{}: readStdErr threw exception", this, e);
+		} finally {
+			synchronized (streamCapture) {
+				outputEnded = true;
+				streamCapture.notify();
+			}
 		}
 	}
 
@@ -141,6 +147,7 @@ public class PiperProcess {
 
 			synchronized (streamCapture) {
 				while (!audioDone) {
+					if (outputEnded) throw new IOException("Piper exited while generating audio");
 					streamCapture.wait();
 				}
 

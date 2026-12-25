@@ -8,7 +8,6 @@ import dev.phyce.naturalspeech.tts.VoiceID;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -60,7 +59,7 @@ public class Piper {
 	private final ToIntFunction<String> currentGeneration;
 	private final PlaybackGate playbackGate;
 	@CheckForNull
-	private final Float lengthScale;
+	private volatile Float lengthScale;
 
 	private Piper(ModelRepository.ModelLocal modelLocal, Path piperPath, int instanceCount,
 		ToIntFunction<String> currentGeneration, PlaybackGate playbackGate, @CheckForNull Float lengthScale) throws IOException {
@@ -103,66 +102,73 @@ public class Piper {
 		}
 	}
 
+	public void restart(int instanceCount, @CheckForNull Float lengthScale) throws IOException {
+		List<PiperProcess> previousProcesses = new ArrayList<>(processMap.values());
+		this.lengthScale = lengthScale;
+		startMore(instanceCount);
+		for (PiperProcess process : previousProcesses) {
+			processMap.remove(process.getPid(), process);
+			process.stop();
+		}
+	}
+
 	//Process message queue
 	public void processPiperTask() {
 		while (!processPiperTaskThread.isInterrupted()) {
-			PiperTask task;
 			try {
-				task = piperTaskQueue.take();
+				PiperTask task = piperTaskQueue.take();
+				byte[] audioClip = generateAudio(task);
+				if (audioClip != null && audioClip.length > 0) queueAudio(task, audioClip);
+				unfinishedTasks.remove(task);
 			} catch (InterruptedException e) {
-				return; // just exit on interrupt
+				return;
 			}
-
-			if (processMap.isEmpty()) {
-			}
-
-			// using iterator to loop, so if an invalid PiperProcess is found we can remove.
-			Iterator<Map.Entry<Long, PiperProcess>> iter = processMap.entrySet().iterator();
-			while (iter.hasNext()) {
-				PiperProcess process = iter.next().getValue();
-
-				if (!process.isAlive()) {
-					iter.remove();
-					triggerOnPiperProcessCrash(process);
-					continue;
-				}
-
-				if (!process.getPiperLocked().get()) {
-					byte[] audioClip;
-					try {
-						triggerOnPiperProcessBusy(process);
-						audioClip = process.generateAudio(task.getText(), task.getVoiceID().getPiperVoiceID());
-						triggerOnPiperProcessDone(process);
-					} catch (IOException | InterruptedException e) {
-						// PiperProcess exited unexpectedly, remove the process
-						log.error("{} had an unexpected exited, either crashed or terminated by user.", process);
-						triggerOnPiperProcessCrash(process);
-
-						process.stop();
-						iter.remove();
-						continue;
-					}
-					if (audioClip != null && audioClip.length > 0) {
-						// Drop stale audio whose generation has been bumped (e.g. user
-						// skipped past this dialog line while its synth was in flight).
-						if (task.generation >= 0 && task.generation != currentGeneration.applyAsInt(task.audioQueueName)) {
-							log.trace("Dropping stale audio for {} (gen {} != current {})",
-								task.audioQueueName, task.generation, currentGeneration.applyAsInt(task.audioQueueName));
-							break;
-						}
-						AudioQueue audioQueue =
-							namedAudioQueueMap.computeIfAbsent(task.audioQueueName, audioQueueName -> new AudioQueue());
-						audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume(), task.isNarration()));
-
-						signalAudioQueued();
-
-						break;
-					}
-				}
-			}
-
-			unfinishedTasks.remove(task);
 		}
+	}
+
+	@CheckForNull
+	private byte[] generateAudio(PiperTask task) throws InterruptedException {
+		PiperProcess process;
+		while ((process = findAvailableProcess()) != null) {
+			triggerOnPiperProcessBusy(process);
+			try {
+				byte[] audioClip = process.generateAudio(task.getText(), task.getVoiceID().getPiperVoiceID());
+				triggerOnPiperProcessDone(process);
+				return audioClip;
+			} catch (IOException e) {
+				boolean replacedByRestart = !processMap.remove(process.getPid(), process);
+				if (replacedByRestart) continue;
+
+				log.error("{} exited unexpectedly, either crashed or terminated by user.", process, e);
+				triggerOnPiperProcessCrash(process);
+				process.stop();
+			}
+		}
+		return null;
+	}
+
+	@CheckForNull
+	private PiperProcess findAvailableProcess() {
+		for (PiperProcess process : processMap.values()) {
+			if (!process.isAlive()) {
+				if (processMap.remove(process.getPid(), process)) triggerOnPiperProcessCrash(process);
+				continue;
+			}
+			if (!process.getPiperLocked().get()) return process;
+		}
+		return null;
+	}
+
+	private void queueAudio(PiperTask task, byte[] audioClip) {
+		if (task.generation >= 0 && task.generation != currentGeneration.applyAsInt(task.audioQueueName)) {
+			log.trace("Dropping stale audio for {} (gen {} != current {})",
+				task.audioQueueName, task.generation, currentGeneration.applyAsInt(task.audioQueueName));
+			return;
+		}
+
+		AudioQueue audioQueue = namedAudioQueueMap.computeIfAbsent(task.audioQueueName, audioQueueName -> new AudioQueue());
+		audioQueue.queue.add(new AudioQueue.AudioTask(audioClip, task.getVolume(), task.isNarration()));
+		signalAudioQueued();
 	}
 
 	public void processAudioQueue() {

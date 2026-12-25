@@ -6,8 +6,10 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.util.HashMap;
 import java.util.Map;
+import javax.annotation.CheckForNull;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
@@ -63,20 +65,25 @@ public class PiperListItem extends JPanel {
 		private void RemoveProcess(PiperProcess process) {
 			log.debug("Removing label for process {}", process);
 			JLabel label = labelMap.remove(process);
+			if (label == null) return;
+
 			processListPanel.remove(label);
 			processListPanel.revalidate();
 		}
 
+		private void colourLabel(PiperProcess process, @CheckForNull Color colour) {
+			JLabel label = labelMap.get(process);
+			if (label != null) label.setForeground(colour);
+		}
+
 		@Override
 		public void onPiperProcessBusy(PiperProcess process) {
-			JLabel label = labelMap.get(process);
-			label.setForeground(Color.GREEN);
+			SwingUtilities.invokeLater(() -> colourLabel(process, Color.GREEN));
 		}
 
 		@Override
 		public void onPiperProcessDone(PiperProcess process) {
-			JLabel label = labelMap.get(process);
-			label.setForeground(null);
+			SwingUtilities.invokeLater(() -> colourLabel(process, null));
 		}
 
 		@Override
@@ -85,12 +92,12 @@ public class PiperListItem extends JPanel {
 
 		@Override
 		public void onPiperProcessStart(PiperProcess process) {
-			AddProcess(process);
+			SwingUtilities.invokeLater(() -> AddProcess(process));
 		}
 
 		@Override
 		public void onPiperProcessExit(PiperProcess process) {
-			RemoveProcess(process);
+			SwingUtilities.invokeLater(() -> RemoveProcess(process));
 		}
 	}
 

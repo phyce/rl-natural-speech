@@ -236,7 +236,7 @@ public class ModelListItem extends JPanel {
 
 					// TODO(Louis) lazy hack, just reboot all processes with new configuration
 					clientThread.invokeLater(() -> {
-						if (textToSpeech.isPiperStarted()) textToSpeech.startPiper();
+						if (textToSpeech.isPiperStarted()) textToSpeech.restartPiper();
 					});
 				}
 				else {

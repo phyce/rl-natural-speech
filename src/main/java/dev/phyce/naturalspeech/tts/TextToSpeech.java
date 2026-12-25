@@ -138,6 +138,18 @@ public class TextToSpeech {
 		}
 	}
 
+	public void restartPiper() {
+		for (Piper piper : List.copyOf(pipers.values())) {
+			ModelRepository.ModelLocal modelLocal = piper.getModelLocal();
+			try {
+				if (piper.countAlive() == 0) startPiperForModel(modelLocal);
+				else piper.restart(modelConfig.getModelProcessCount(modelLocal.getModelName()), piperLengthScale(modelLocal));
+			} catch (IOException e) {
+				log.error("Failed to restart {}", modelLocal.getModelName(), e);
+			}
+		}
+	}
+
 	public void stopPiper() {
 		piperStarted = false;
 		for (Piper piper : pipers.values()) {
@@ -390,16 +402,13 @@ public class TextToSpeech {
 			isPiperUnquarantined = MacUnquarantine.Unquarantine(runtimeConfig.getPiperPath());
 		}
 
-		ModelRepository.ModelURL modelURL = modelRepository.findModelURLFromModelName(modelLocal.getModelName());
-		Float fixedDurationRatio = modelURL == null ? null : modelURL.getFixedDurationRatio();
-
 		Piper piper = Piper.start(
 			modelLocal,
 			runtimeConfig.getPiperPath(),
 			modelConfig.getModelProcessCount(modelLocal.getModelName()),
 			this::currentGeneration,
 			playbackGate,
-			SpeechSpeed.piperLengthScale(gson, fixedDurationRatio, modelLocal.getOnnxMetadata(), config.speechSpeed())
+			piperLengthScale(modelLocal)
 		);
 
 		// Careful, PiperProcess listeners are not called on the client thread
@@ -409,7 +418,8 @@ public class TextToSpeech {
 				public void onPiperProcessExit(PiperProcess process) {
 					clientThread.invokeLater(() -> {
 						Piper current = pipers.get(modelLocal.getModelName());
-						if (current == null || current == piper) triggerOnPiperExit(piper);
+						boolean replaced = current != null && current != piper;
+						if (!replaced && piper.countAlive() == 0) triggerOnPiperExit(piper);
 					});
 				}
 			}
@@ -418,6 +428,13 @@ public class TextToSpeech {
 		pipers.put(modelLocal.getModelName(), piper);
 
 		triggerOnPiperStart(piper);
+	}
+
+	@CheckForNull
+	private Float piperLengthScale(ModelRepository.ModelLocal modelLocal) {
+		ModelRepository.ModelURL modelURL = modelRepository.findModelURLFromModelName(modelLocal.getModelName());
+		Float fixedDurationRatio = modelURL == null ? null : modelURL.getFixedDurationRatio();
+		return SpeechSpeed.piperLengthScale(gson, fixedDurationRatio, modelLocal.getOnnxMetadata(), config.speechSpeed());
 	}
 
 	public void stopPiperForModel(ModelRepository.ModelLocal modelLocal)
