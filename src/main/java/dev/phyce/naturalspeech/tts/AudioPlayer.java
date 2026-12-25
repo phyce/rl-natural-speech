@@ -16,9 +16,6 @@ import net.runelite.client.plugins.Plugin;
 
 @Slf4j
 public class AudioPlayer {
-	private static final long VOLUME_CHECK_MILLIS = 20;
-	private static final long PLAYBACK_GRACE_MILLIS = 1000;
-
 	private final AudioFormat format;
 	private final PlaybackGate playbackGate;
 	private final ConcurrentHashMap<String, SourceDataLine> activeLines = new ConcurrentHashMap<>();
@@ -98,19 +95,6 @@ public class AudioPlayer {
 		return targetVolume;
 	}
 
-	private void waitUntilPlayed(SourceDataLine line, long totalFrames, float volume, boolean narration, float appliedVolume) {
-		long deadline = System.currentTimeMillis() + totalFrames * 1000 / (long) format.getFrameRate() + PLAYBACK_GRACE_MILLIS;
-		while (line.isOpen() && line.getLongFramePosition() < totalFrames && System.currentTimeMillis() < deadline) {
-			appliedVolume = applyVolume(line, volume, narration, appliedVolume);
-			try {
-				Thread.sleep(VOLUME_CHECK_MILLIS);
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-				return;
-			}
-		}
-	}
-
 	private void play(byte[] audioData, float volume, String queueName, boolean narration) {
 		AudioInputStream audioInputStream = null;
 		SourceDataLine line = null;
@@ -149,7 +133,6 @@ public class AudioPlayer {
 					break;
 				}
 			}
-			waitUntilPlayed(line, audioData.length / format.getFrameSize(), volume, narration, appliedVolume);
 			try {
 				if (line.isOpen()) line.drain();
 			} catch (IllegalStateException e) {
