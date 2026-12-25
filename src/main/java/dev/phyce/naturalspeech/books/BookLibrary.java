@@ -6,6 +6,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import net.runelite.client.util.Filepath;
 @Singleton
 public class BookLibrary {
 	private static final String LIBRARY_FILE = "library.json";
+	private static final String UNFINISHED_FILE = "library-unfinished.json";
 
 	private final Gson gson;
 	private final ScheduledExecutorService executor;
@@ -57,6 +59,7 @@ public class BookLibrary {
 					}
 				} catch (IOException | JsonParseException e) {
 					log.error("Failed to read the book library from {}", file, e);
+					setUnreadableFileAside();
 				}
 			}
 		}
@@ -122,6 +125,23 @@ public class BookLibrary {
 		listeners.remove(listener);
 	}
 
+	private void setUnreadableFileAside() {
+		Filepath backup = file.getParent().joinSegment("library-unreadable-" + System.currentTimeMillis() + ".json");
+		try {
+			file.moveTo(backup);
+			log.info("Kept the unreadable book library as {}", backup);
+		} catch (IOException e) {
+			log.error("Failed to set the unreadable book library aside, books won't be saved until the next start", e);
+			file = null;
+		}
+	}
+
+	private static void write(Filepath target, String json) throws IOException {
+		Filepath unfinished = target.getParent().joinSegment(UNFINISHED_FILE);
+		unfinished.write(json);
+		unfinished.moveTo(target, StandardCopyOption.ATOMIC_MOVE);
+	}
+
 	private void notifyListeners() {
 		listeners.forEach(Runnable::run);
 	}
@@ -142,7 +162,7 @@ public class BookLibrary {
 		String json = gson.toJson(stored);
 		executor.execute(() -> {
 			try {
-				target.write(json);
+				write(target, json);
 			} catch (IOException e) {
 				log.error("Failed to save the book library to {}", target, e);
 			}
