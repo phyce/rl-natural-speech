@@ -27,6 +27,9 @@ import dev.phyce.naturalspeech.ui.panels.TopLevelPanel;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.client.callback.ClientThread;
@@ -51,6 +54,7 @@ public class NaturalSpeechPlugin extends Plugin {
 
 	private static final String LEGACY_CONFIG_GROUP = "NaturalSpeech";
 	private static final String ELEVENLABS_CACHE_DIRECTORY = "elevenlabs-cache";
+	private static final long SPEED_SETTLE_MILLIS = 1000;
 
 	//<editor-fold desc="> RuneLite Dependencies">
 	@Inject
@@ -69,6 +73,8 @@ public class NaturalSpeechPlugin extends Plugin {
 	private OverlayManager overlayManager;
 	@Inject
 	private MouseManager mouseManager;
+	@Inject
+	private ScheduledExecutorService executor;
 
 	//</editor-fold>
 
@@ -92,6 +98,7 @@ public class NaturalSpeechPlugin extends Plugin {
 
 	//<editor-fold desc="> Runtime Variables">
 	private NavigationButton navButton;
+	private ScheduledFuture<?> speedRestart;
 	//</editor-fold>
 
 	static {
@@ -315,9 +322,7 @@ public class NaturalSpeechPlugin extends Plugin {
 				break;
 
 			case ConfigKeys.SPEECH_SPEED:
-				clientThread.invokeLater(() -> {
-					if (textToSpeech.isPiperStarted()) textToSpeech.startPiper();
-				});
+				restartPiperOnceSpeedSettles();
 				break;
 
 			case ConfigKeys.SHOW_SIDEBAR_ICON:
@@ -325,6 +330,12 @@ public class NaturalSpeechPlugin extends Plugin {
 				break;
 		}
 
+	}
+
+	private synchronized void restartPiperOnceSpeedSettles() {
+		if (speedRestart != null) speedRestart.cancel(false);
+		speedRestart = executor.schedule(() -> clientThread.invokeLater(textToSpeech::restartPiper),
+			SPEED_SETTLE_MILLIS, TimeUnit.MILLISECONDS);
 	}
 
 	private void updateNavButton() {
