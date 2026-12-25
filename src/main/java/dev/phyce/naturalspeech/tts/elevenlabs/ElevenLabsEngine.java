@@ -7,6 +7,7 @@ import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.tts.AudioFolder;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
+import dev.phyce.naturalspeech.tts.MagicUsernames;
 import dev.phyce.naturalspeech.tts.PlaybackGate;
 import dev.phyce.naturalspeech.tts.SpeechFailureListener;
 import dev.phyce.naturalspeech.tts.SpeechSpeed;
@@ -84,8 +85,8 @@ public class ElevenLabsEngine {
 					  @CheckForNull AudioFolder bookAudio, @CheckForNull SpeechFailureListener failureListener) {
 		if (taskQueue.size() > MAX_PENDING_TASKS) {
 			log.info("Cleared ElevenLabs queue because queue size is too large. (more than {})", MAX_PENDING_TASKS);
-			taskQueue.clear();
-			unfinishedTasks.clear();
+			taskQueue.removeIf(task -> !MagicUsernames.BOOK.equals(task.getAudioQueueName()));
+			unfinishedTasks.removeIf(task -> !MagicUsernames.BOOK.equals(task.getAudioQueueName()));
 		}
 
 		SpeechTask task = new SpeechTask(text, voiceID, volume, audioQueueName, generation, narration, bookAudio, failureListener);

@@ -3,6 +3,7 @@ package dev.phyce.naturalspeech.tts.piper;
 import dev.phyce.naturalspeech.tts.AudioFolder;
 import dev.phyce.naturalspeech.tts.AudioPlayer;
 import dev.phyce.naturalspeech.tts.AudioQueue;
+import dev.phyce.naturalspeech.tts.MagicUsernames;
 import dev.phyce.naturalspeech.tts.ModelRepository;
 import dev.phyce.naturalspeech.tts.PlaybackGate;
 import dev.phyce.naturalspeech.tts.VoiceID;
@@ -250,7 +251,7 @@ public class Piper {
 
 		if (piperTaskQueue.size() > 10) {
 			log.info("Cleared queue because queue size is too large. (more then 10)");
-			clearQueue();
+			clearQueueExceptBook();
 		}
 
 		PiperTask task = new PiperTask(text, voiceID, volume, audioQueueName, generation, narration, bookAudio);
@@ -263,6 +264,14 @@ public class Piper {
 		unfinishedTasks.clear();
 		namedAudioQueueMap.values().forEach(audioQueue -> {
 			audioQueue.queue.clear();
+		});
+	}
+
+	private void clearQueueExceptBook() {
+		piperTaskQueue.removeIf(task -> !MagicUsernames.BOOK.equals(task.getAudioQueueName()));
+		unfinishedTasks.removeIf(task -> !MagicUsernames.BOOK.equals(task.getAudioQueueName()));
+		namedAudioQueueMap.forEach((queueName, audioQueue) -> {
+			if (!MagicUsernames.BOOK.equals(queueName)) audioQueue.queue.clear();
 		});
 	}
 

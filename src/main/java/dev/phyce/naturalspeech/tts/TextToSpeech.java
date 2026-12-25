@@ -352,6 +352,7 @@ public class TextToSpeech {
 		for (Map<String, AudioQueue> namedAudioQueueMap : namedAudioQueueMaps()) {
 			namedAudioQueueMap.forEach((audioQueueName, audioQueue) -> {
 				if (audioQueueName.equals(MagicUsernames.DIALOG)) return;
+				if (NARRATION_QUEUES.contains(audioQueueName)) return;
 				if (audioQueueName.equals(PluginHelper.getLocalPlayerUsername())) return;
 				if (audioQueueName.equals(username)) return;
 				audioQueue.queue.clear();
