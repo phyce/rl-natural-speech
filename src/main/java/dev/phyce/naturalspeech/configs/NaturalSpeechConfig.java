@@ -133,7 +133,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=5,
 		keyName=ConfigKeys.CLAN_CHAT_VOICE,
 		name="Clan chat voice",
-		description="Choose one of the voices for all clan chat, example: libritts:0",
+		description="Voice for clan members without a custom voice, example: libritts:0",
 		section=voiceOverridesSection
 	)
 	default String clanChatVoice() {
@@ -144,7 +144,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=6,
 		keyName=ConfigKeys.FRIENDS_CHAT_VOICE,
 		name="Friends chat voice",
-		description="Choose one of the voices for all friends chat, example: libritts:0",
+		description="Voice for friends chat members without a custom voice, example: libritts:0",
 		section=voiceOverridesSection
 	)
 	default String friendsChatVoice() {

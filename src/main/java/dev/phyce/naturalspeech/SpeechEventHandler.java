@@ -119,7 +119,9 @@ public class SpeechEventHandler {
 					volumeBoost = config.friendsVolumeBoost();
 				}
 				String channelUsername = chatChannelUsername(message.getType());
-				VoiceID channelVoice = channelUsername == null ? null : voiceManager.findActiveConfiguredVoice(channelUsername);
+				boolean hasCustomVoice = voiceManager.findActiveConfiguredVoice(username) != null;
+				VoiceID channelVoice = channelUsername == null || hasCustomVoice ? null
+					: voiceManager.findActiveConfiguredVoice(channelUsername);
 				if (channelVoice != null) {
 					username = channelUsername;
 					voiceId = channelVoice;
