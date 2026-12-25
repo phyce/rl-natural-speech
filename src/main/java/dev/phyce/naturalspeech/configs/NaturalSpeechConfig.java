@@ -368,7 +368,7 @@ public interface NaturalSpeechConfig extends Config {
 	@Units(Units.PERCENT)
 	@Range(min=0, max=100)
 	default int othersVolumeDuringNarration() {
-		return 30;
+		return 50;
 	}
 
 	//<editor-fold desc="> Speech Generation Settings">

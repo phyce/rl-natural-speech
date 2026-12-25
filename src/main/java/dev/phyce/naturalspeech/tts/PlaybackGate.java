@@ -12,6 +12,7 @@ public class PlaybackGate {
 	private static final Set<String> UNQUEUED = Set.of(MagicUsernames.DIALOG, MagicUsernames.VOICE_EXPLORER, MagicUsernames.BOOK);
 	private static final long BETWEEN_BOOK_PIECES_MILLIS = 2000;
 	private static final float SILENT_VOLUME = -80f;
+	private static final double DECIBELS_TO_SOUND_HALF_AS_LOUD = 10;
 
 	private final ReentrantLock lock = new ReentrantLock(true);
 	private final BooleanSupplier enabled;
@@ -70,7 +71,8 @@ public class PlaybackGate {
 		if (percent >= 100) return volume;
 		if (percent <= 0) return SILENT_VOLUME;
 
-		return volume + (float) (20 * Math.log10(percent / 100.0));
+		double timesHalved = Math.log(100.0 / percent) / Math.log(2);
+		return volume - (float) (timesHalved * DECIBELS_TO_SOUND_HALF_AS_LOUD);
 	}
 
 	private boolean isNarrating() {
