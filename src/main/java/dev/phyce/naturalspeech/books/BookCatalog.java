@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.annotation.CheckForNull;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
@@ -76,7 +77,7 @@ public class BookCatalog {
 		if (probes.isEmpty()) return null;
 
 		probes.sort(Comparator.comparingInt(String::length).reversed());
-		probes = probes.subList(0, Math.min(MAXIMUM_PROBES, probes.size()));
+		probes = probes.stream().limit(MAXIMUM_PROBES).map(BookCatalog::startOf).collect(Collectors.toList());
 
 		List<CatalogBook> candidates = new ArrayList<>();
 		int bestCount = 1;
