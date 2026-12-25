@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.CheckForNull;
 import javax.swing.SwingUtilities;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.input.MouseListener;
 import net.runelite.client.ui.FontManager;
@@ -45,6 +47,7 @@ public class ReadingControls extends Overlay implements MouseListener {
 		}
 	}
 
+	private final Client client;
 	private final BookReader bookReader;
 	private final ClientThread clientThread;
 	private volatile Map<Control, Rectangle> controlAreas = Map.of();
@@ -52,7 +55,8 @@ public class ReadingControls extends Overlay implements MouseListener {
 	private volatile Control hovered;
 
 	@Inject
-	public ReadingControls(BookReader bookReader, ClientThread clientThread) {
+	public ReadingControls(Client client, BookReader bookReader, ClientThread clientThread) {
+		this.client = client;
 		this.bookReader = bookReader;
 		this.clientThread = clientThread;
 		setPosition(OverlayPosition.DYNAMIC);
@@ -153,6 +157,8 @@ public class ReadingControls extends Overlay implements MouseListener {
 
 	@CheckForNull
 	private Control controlAt(MouseEvent event) {
+		if (client.getGameState() != GameState.LOGGED_IN) return null;
+
 		for (Map.Entry<Control, Rectangle> entry : controlAreas.entrySet()) {
 			if (entry.getValue().contains(event.getPoint())) return entry.getKey();
 		}
