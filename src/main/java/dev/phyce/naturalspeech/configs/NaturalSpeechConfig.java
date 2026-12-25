@@ -1,6 +1,7 @@
 package dev.phyce.naturalspeech.configs;
 
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.tts.SpeechSpeed;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
@@ -64,7 +65,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
-		public static final String SPEECH_SPEED = "speechSpeed";
+		public static final String PIPER_SPEED = "piperSpeed";
+		public static final String ELEVENLABS_SPEED = "elevenLabsSpeed";
 		public static final String SHOW_SIDEBAR_ICON = "showSidebarIcon";
 	}
 
@@ -255,19 +257,32 @@ public interface NaturalSpeechConfig extends Config {
 
 	@ConfigItem(
 		position=14,
-		keyName=ConfigKeys.SPEECH_SPEED,
-		name="Speech speed",
-		description="How fast voices talk",
+		keyName=ConfigKeys.PIPER_SPEED,
+		name="Piper speed",
+		description="How fast Piper voices talk, from 25% to 200%",
 		section=generalSettingsSection
 	)
 	@Units(Units.PERCENT)
-	@Range(min=25, max=200)
-	default int speechSpeed() {
-		return 100;
+	@Range(min=SpeechSpeed.MIN_PIPER_PERCENT, max=SpeechSpeed.MAX_PIPER_PERCENT)
+	default int piperSpeed() {
+		return SpeechSpeed.DEFAULT_PERCENT;
 	}
 
 	@ConfigItem(
 		position=15,
+		keyName=ConfigKeys.ELEVENLABS_SPEED,
+		name="ElevenLabs speed",
+		description="How fast ElevenLabs voices talk, from 70% to 120%",
+		section=generalSettingsSection
+	)
+	@Units(Units.PERCENT)
+	@Range(min=SpeechSpeed.MIN_ELEVENLABS_PERCENT, max=SpeechSpeed.MAX_ELEVENLABS_PERCENT)
+	default int elevenLabsSpeed() {
+		return SpeechSpeed.DEFAULT_PERCENT;
+	}
+
+	@ConfigItem(
+		position=16,
 		keyName=ConfigKeys.SHOW_SIDEBAR_ICON,
 		name="Show sidebar icon",
 		description="Show the Natural Speech button in the sidebar",

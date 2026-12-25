@@ -327,7 +327,7 @@ public class NaturalSpeechPlugin extends Plugin {
 				textToSpeech.reloadElevenLabs();
 				break;
 
-			case ConfigKeys.SPEECH_SPEED:
+			case ConfigKeys.PIPER_SPEED:
 				restartPiperOnceSpeedSettles();
 				break;
 

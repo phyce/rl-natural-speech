@@ -134,7 +134,7 @@ public class ElevenLabsEngine {
 	@CheckForNull
 	private byte[] synthesize(SpeechTask task) {
 		String model = task.getVoiceID().getModelName();
-		Float speed = SpeechSpeed.elevenLabsSpeed(config.speechSpeed());
+		Float speed = SpeechSpeed.elevenLabsSpeed(config.elevenLabsSpeed());
 		String cacheKey = String.join("|", model, OUTPUT_FORMAT, task.getVoiceID().getId(), task.getText());
 		if (speed != null) cacheKey = "speed=" + speed + "|" + cacheKey;
 

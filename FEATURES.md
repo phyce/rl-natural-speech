@@ -24,7 +24,7 @@ Explore the many customization options to fine-tune your TTS experience.
 
 ### Speech speed
 
-Make every voice talk faster or slower with `Speech speed`, from 25% to 200%.
+Make Piper voices talk faster or slower with `Piper speed`, from 25% to 200%, and ElevenLabs voices with `ElevenLabs speed`, from 70% to 120%.
 
 ### Party options
 
@@ -63,7 +63,7 @@ Intergrated with [Spam Filter](https://runelite.net/plugin-hub/show/spamfilter) 
 - Added ability to listen to books
 - Added library to allow to re-listen books you have opened
 - Added ability to set custom voices for clan chats and friends chats
-- Added ability to customize speech speed
+- Added ability to customize speech speed, separately for Piper and ElevenLabs
 - Added ability to toggle sidebar panel button visibility
 - Added ability to mute game messages in mastering mixology
 - Elevenlabs errors now show in the panel under status

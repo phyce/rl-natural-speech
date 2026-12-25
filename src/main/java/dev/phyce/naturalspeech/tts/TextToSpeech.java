@@ -440,7 +440,7 @@ public class TextToSpeech {
 	private Float piperLengthScale(ModelRepository.ModelLocal modelLocal) {
 		ModelRepository.ModelURL modelURL = modelRepository.findModelURLFromModelName(modelLocal.getModelName());
 		Float fixedDurationRatio = modelURL == null ? null : modelURL.getFixedDurationRatio();
-		return SpeechSpeed.piperLengthScale(gson, fixedDurationRatio, modelLocal.getOnnxMetadata(), config.speechSpeed());
+		return SpeechSpeed.piperLengthScale(gson, fixedDurationRatio, modelLocal.getOnnxMetadata(), config.piperSpeed());
 	}
 
 	public void stopPiperForModel(ModelRepository.ModelLocal modelLocal)
