@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ public class BookLibrary {
 	private final Gson gson;
 	private final ScheduledExecutorService executor;
 	private final Map<String, TreeMap<Integer, String>> books = new LinkedHashMap<>();
+	private final Map<String, ReadableKind> kinds = new HashMap<>();
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 	@CheckForNull
 	private Filepath file;
@@ -41,12 +43,16 @@ public class BookLibrary {
 		synchronized (this) {
 			file = directory.joinSegment(LIBRARY_FILE);
 			books.clear();
+			kinds.clear();
 			if (file.exists()) {
 				try (Reader reader = file.openReader()) {
 					StoredLibrary stored = gson.fromJson(reader, StoredLibrary.class);
 					if (stored != null && stored.books != null) {
 						for (StoredBook book : stored.books) {
-							if (book.title != null && book.pages != null) books.put(book.title, new TreeMap<>(book.pages));
+							if (book.title == null || book.pages == null) continue;
+
+							books.put(book.title, new TreeMap<>(book.pages));
+							if (book.kind != null) kinds.put(book.title, book.kind);
 						}
 					}
 				} catch (IOException | JsonParseException e) {
@@ -73,12 +79,13 @@ public class BookLibrary {
 		notifyListeners();
 	}
 
-	public void setPages(String title, Map<Integer, String> pages) {
+	public void setPages(String title, ReadableKind kind, Map<Integer, String> pages) {
 		synchronized (this) {
 			TreeMap<Integer, String> previous = books.remove(title);
 			TreeMap<Integer, String> book = new TreeMap<>(pages);
 			books.put(title, book);
-			if (book.equals(previous)) return;
+			ReadableKind previousKind = kinds.put(title, kind);
+			if (book.equals(previous) && kind == previousKind) return;
 
 			save();
 		}
@@ -88,6 +95,7 @@ public class BookLibrary {
 	public void deleteBook(String title) {
 		synchronized (this) {
 			if (books.remove(title) == null) return;
+			kinds.remove(title);
 
 			save();
 		}
@@ -101,7 +109,7 @@ public class BookLibrary {
 
 	public synchronized List<LibraryBook> listBooks() {
 		List<LibraryBook> list = new ArrayList<>();
-		books.forEach((title, pages) -> list.add(new LibraryBook(title, pages.size())));
+		books.forEach((title, pages) -> list.add(new LibraryBook(title, kinds.getOrDefault(title, ReadableKind.OTHER), pages.size())));
 		Collections.reverse(list);
 		return list;
 	}
@@ -127,6 +135,7 @@ public class BookLibrary {
 		books.forEach((title, pages) -> {
 			StoredBook book = new StoredBook();
 			book.title = title;
+			book.kind = kinds.get(title);
 			book.pages = new TreeMap<>(pages);
 			stored.books.add(book);
 		});
@@ -143,6 +152,7 @@ public class BookLibrary {
 	@Value
 	public static class LibraryBook {
 		String title;
+		ReadableKind kind;
 		int pageCount;
 	}
 
@@ -152,6 +162,7 @@ public class BookLibrary {
 
 	private static class StoredBook {
 		String title;
+		ReadableKind kind;
 		Map<Integer, String> pages;
 	}
 }

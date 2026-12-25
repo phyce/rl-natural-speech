@@ -95,13 +95,13 @@ public class BookCatalog {
 			.comparingInt((CatalogBook book) -> book.countContained(sentences))
 			.thenComparingInt(book -> -book.getNormalizedText().length()));
 		CatalogPosition position = best.positionOf(shownText);
-		return new CatalogMatch(best.getTitle(), best.numberedPages(), position == null ? 1 : position.getPage());
+		return new CatalogMatch(best.getTitle(), best.getKind(), best.numberedPages(), position == null ? 1 : position.getPage());
 	}
 
 	@CheckForNull
 	public CatalogMatch findByItem(int itemId) {
 		CatalogBook book = booksByItem.get(itemId);
-		return book == null ? null : new CatalogMatch(book.getTitle(), book.numberedPages(), 1);
+		return book == null ? null : new CatalogMatch(book.getTitle(), book.getKind(), book.numberedPages(), 1);
 	}
 
 	@CheckForNull
@@ -166,7 +166,8 @@ public class BookCatalog {
 		for (StoredBook book : stored.books) {
 			if (book == null || book.title == null || book.pages == null || book.pages.isEmpty()) continue;
 
-			CatalogBook catalogBook = new CatalogBook(book.title, List.copyOf(book.pages), normalize(String.join(" ", book.pages)));
+			ReadableKind kind = book.kind == null ? ReadableKind.OTHER : book.kind;
+			CatalogBook catalogBook = new CatalogBook(book.title, kind, List.copyOf(book.pages), normalize(String.join(" ", book.pages)));
 			loaded.add(catalogBook);
 			if (book.items == null) continue;
 
@@ -200,6 +201,7 @@ public class BookCatalog {
 	@Value
 	public static class CatalogMatch {
 		String title;
+		ReadableKind kind;
 		TreeMap<Integer, String> pages;
 		int firstPage;
 	}
@@ -207,6 +209,7 @@ public class BookCatalog {
 	@Value
 	private static class CatalogBook {
 		String title;
+		ReadableKind kind;
 		List<String> pages;
 		String normalizedText;
 
@@ -251,6 +254,7 @@ public class BookCatalog {
 
 	private static class StoredBook {
 		String title;
+		ReadableKind kind;
 		List<String> pages;
 		List<Integer> items;
 	}

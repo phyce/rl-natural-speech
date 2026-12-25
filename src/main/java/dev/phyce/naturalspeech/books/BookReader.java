@@ -478,7 +478,7 @@ public class BookReader {
 		shownFromCatalog = true;
 		shownTitle = title;
 		shownPages = new TreeMap<>(match.getPages().tailMap(match.getFirstPage()));
-		library.setPages(title, match.getPages());
+		library.setPages(title, match.getKind(), match.getPages());
 
 		if (title.equals(readingTitle)) {
 			queuePagesFrom(lastQueuedPage + 1);

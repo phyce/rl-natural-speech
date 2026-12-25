@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import dev.phyce.naturalspeech.books.BookLibrary;
 import dev.phyce.naturalspeech.books.BookReader;
 import dev.phyce.naturalspeech.books.LibraryAudio;
+import dev.phyce.naturalspeech.books.ReadableKind;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -70,8 +71,15 @@ public class LibraryPanel extends PluginPanel {
 		}
 
 		String readingTitle = bookReader.getReadingTitle();
-		for (BookLibrary.LibraryBook book : books) {
-			rows.add(buildRow(book, book.getTitle().equals(readingTitle)));
+		for (ReadableKind kind : ReadableKind.values()) {
+			boolean sectionStarted = false;
+			for (BookLibrary.LibraryBook book : books) {
+				if (book.getKind() != kind) continue;
+
+				if (!sectionStarted) rows.add(sectionLabel(kind));
+				sectionStarted = true;
+				rows.add(buildRow(book, book.getTitle().equals(readingTitle)));
+			}
 		}
 
 		rows.revalidate();
@@ -127,6 +135,14 @@ public class LibraryPanel extends PluginPanel {
 
 	private boolean confirm(String question, String title) {
 		return JOptionPane.showConfirmDialog(this, question, title, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+	}
+
+	private static JLabel sectionLabel(ReadableKind kind) {
+		JLabel label = new JLabel(kind.getLabel());
+		label.setFont(FontManager.getRunescapeBoldFont());
+		label.setForeground(ColorScheme.BRAND_ORANGE);
+		label.setBorder(new EmptyBorder(6, 0, 0, 0));
+		return label;
 	}
 
 	private static JLabel hintLabel(String text) {
