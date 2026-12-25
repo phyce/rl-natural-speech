@@ -41,7 +41,7 @@ public class BookCatalog {
 	private static final int MINIMUM_PROBE_CHARACTERS = 24;
 	private static final int MINIMUM_SENTENCE_CHARACTERS = 4;
 	private static final int MAXIMUM_PROBES = 5;
-	private static final int PAGE_START_CHARACTERS = 40;
+	private static final int PROBE_CHARACTERS = 40;
 
 	private final OkHttpClient httpClient;
 	private final Gson gson;
@@ -119,6 +119,19 @@ public class BookCatalog {
 			if (normalized.length() >= minimumCharacters) sentences.add(normalized);
 		}
 		return sentences;
+	}
+
+	private static String startOf(String normalized) {
+		return normalized.substring(0, Math.min(PROBE_CHARACTERS, normalized.length()));
+	}
+
+	static String textAfterLetters(String text, int letterCount) {
+		int index = 0;
+		for (int passedLetters = 0; passedLetters < letterCount && index < text.length(); index++) {
+			if (Character.isLetterOrDigit(text.charAt(index))) passedLetters++;
+		}
+		while (index > 0 && index < text.length() && !Character.isWhitespace(text.charAt(index - 1))) index++;
+		return text.substring(index).trim();
 	}
 
 	private boolean isOutdated(Filepath file) {
@@ -231,20 +244,22 @@ public class BookCatalog {
 		CatalogPosition positionOf(String shownText) {
 			String shown = normalize(shownText);
 			List<String> probes = sentencesOf(shownText, MINIMUM_PROBE_CHARACTERS);
-			if (shown.length() >= MINIMUM_PROBE_CHARACTERS) {
-				probes.add(0, shown.substring(0, Math.min(PAGE_START_CHARACTERS, shown.length())));
-			}
+			if (shown.length() >= MINIMUM_PROBE_CHARACTERS) probes.add(0, startOf(shown));
 
 			for (String probe : probes) {
-				for (int index = 0; index < pages.size(); index++) {
-					int offset = normalize(pages.get(index)).indexOf(probe);
-					if (offset < 0) continue;
-
-					while (offset == 0 && index > 0 && shown.contains(normalize(pages.get(index - 1)))) index--;
-					return new CatalogPosition(index + 1, offset);
-				}
+				int foundAt = normalizedText.indexOf(probe);
+				if (foundAt >= 0) return positionAt(Math.max(0, foundAt - shown.indexOf(probe)));
 			}
 			return null;
+		}
+
+		private CatalogPosition positionAt(int offset) {
+			for (int index = 0; index < pages.size() - 1; index++) {
+				int pageLength = normalize(pages.get(index)).length();
+				if (offset < pageLength) return new CatalogPosition(index + 1, offset);
+				offset -= pageLength;
+			}
+			return new CatalogPosition(pages.size(), offset);
 		}
 	}
 

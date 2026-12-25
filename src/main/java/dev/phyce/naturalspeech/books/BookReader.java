@@ -244,6 +244,7 @@ public class BookReader {
 	}
 
 	public void readFromShownPage() {
+		refreshOpenBook();
 		String title = shownTitle;
 		ReadableInterface readable = openReadable;
 		if (title == null || readable == null || shownPages.isEmpty()) return;
@@ -260,7 +261,7 @@ public class BookReader {
 		}
 
 		play(title, position.getPage());
-		dropBefore(position.getPage(), position.getOffset());
+		startAt(position.getPage(), position.getOffset());
 	}
 
 	@CheckForNull
@@ -377,17 +378,17 @@ public class BookReader {
 		return TextUtil.splitClauses(text);
 	}
 
-	private void dropBefore(int page, int offset) {
-		int dropped = 0;
-		while (pendingFragments.size() > 1) {
-			Fragment first = pendingFragments.peek();
-			if (first.getPage() != page) return;
-
+	private void startAt(int page, int offset) {
+		int lettersToSkip = offset;
+		while (lettersToSkip > 0 && pendingFragments.size() > 1 && pendingFragments.peek().getPage() == page) {
+			Fragment first = pendingFragments.poll();
 			int length = BookCatalog.normalize(first.getText()).length();
-			if (dropped + length > offset) return;
-
-			dropped += length;
-			pendingFragments.poll();
+			if (length > lettersToSkip) {
+				String shownText = BookCatalog.textAfterLetters(first.getText(), lettersToSkip);
+				if (!shownText.isEmpty()) pendingFragments.addFirst(new Fragment(page, shownText));
+				return;
+			}
+			lettersToSkip -= length;
 		}
 	}
 
