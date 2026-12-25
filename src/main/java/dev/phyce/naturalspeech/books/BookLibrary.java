@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.StandardCopyOption;
@@ -29,16 +30,19 @@ public class BookLibrary {
 
 	private final Gson gson;
 	private final ScheduledExecutorService executor;
+	private final NaturalSpeechConfig config;
 	private final Map<String, TreeMap<Integer, String>> books = new LinkedHashMap<>();
 	private final Map<String, ReadableKind> kinds = new HashMap<>();
+	private final Map<String, TreeMap<Integer, String>> unsavedBooks = new HashMap<>();
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 	@CheckForNull
 	private Filepath file;
 
 	@Inject
-	public BookLibrary(Gson gson, ScheduledExecutorService executor) {
+	public BookLibrary(Gson gson, ScheduledExecutorService executor, NaturalSpeechConfig config) {
 		this.gson = gson;
 		this.executor = executor;
+		this.config = config;
 	}
 
 	public void load(Filepath directory) {
@@ -46,6 +50,7 @@ public class BookLibrary {
 			file = directory.joinSegment(LIBRARY_FILE);
 			books.clear();
 			kinds.clear();
+			unsavedBooks.clear();
 			if (file.exists()) {
 				try (Reader reader = file.openReader()) {
 					StoredLibrary stored = gson.fromJson(reader, StoredLibrary.class);
@@ -66,11 +71,21 @@ public class BookLibrary {
 		notifyListeners();
 	}
 
+	public synchronized boolean keepsBook(String title) {
+		return books.containsKey(title) || config.saveBooksToLibrary();
+	}
+
 	public void addPages(String title, Map<Integer, String> pages) {
 		synchronized (this) {
+			if (!keepsBook(title)) {
+				unsavedBooks.computeIfAbsent(title, newTitle -> new TreeMap<>()).putAll(pages);
+				return;
+			}
+
 			TreeMap<Integer, String> book = books.remove(title);
+			boolean changed = book == null;
+			if (book == null) book = unsavedBooks.remove(title);
 			if (book == null) book = new TreeMap<>();
-			boolean changed = false;
 			for (Map.Entry<Integer, String> page : pages.entrySet()) {
 				if (!page.getValue().equals(book.put(page.getKey(), page.getValue()))) changed = true;
 			}
@@ -84,6 +99,12 @@ public class BookLibrary {
 
 	public void setPages(String title, ReadableKind kind, Map<Integer, String> pages) {
 		synchronized (this) {
+			if (!keepsBook(title)) {
+				unsavedBooks.put(title, new TreeMap<>(pages));
+				return;
+			}
+
+			unsavedBooks.remove(title);
 			TreeMap<Integer, String> previous = books.remove(title);
 			TreeMap<Integer, String> book = new TreeMap<>(pages);
 			books.put(title, book);
@@ -106,7 +127,7 @@ public class BookLibrary {
 	}
 
 	public synchronized TreeMap<Integer, String> getPages(String title) {
-		TreeMap<Integer, String> book = books.get(title);
+		TreeMap<Integer, String> book = books.containsKey(title) ? books.get(title) : unsavedBooks.get(title);
 		return book == null ? new TreeMap<>() : new TreeMap<>(book);
 	}
 

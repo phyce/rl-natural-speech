@@ -2,6 +2,7 @@ package dev.phyce.naturalspeech.books;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -48,6 +49,7 @@ public class ReadingControls extends Overlay implements MouseListener {
 	}
 
 	private final Client client;
+	private final NaturalSpeechConfig config;
 	private final BookReader bookReader;
 	private final ClientThread clientThread;
 	private volatile Map<Control, Rectangle> controlAreas = Map.of();
@@ -55,8 +57,9 @@ public class ReadingControls extends Overlay implements MouseListener {
 	private volatile Control hovered;
 
 	@Inject
-	public ReadingControls(Client client, BookReader bookReader, ClientThread clientThread) {
+	public ReadingControls(Client client, NaturalSpeechConfig config, BookReader bookReader, ClientThread clientThread) {
 		this.client = client;
+		this.config = config;
 		this.bookReader = bookReader;
 		this.clientThread = clientThread;
 		setPosition(OverlayPosition.DYNAMIC);
@@ -65,7 +68,7 @@ public class ReadingControls extends Overlay implements MouseListener {
 
 	@Override
 	public Dimension render(Graphics2D graphics) {
-		Rectangle readable = bookReader.getOpenBounds();
+		Rectangle readable = config.showReadingButtons() ? bookReader.getOpenBounds() : null;
 		if (readable == null) {
 			controlAreas = Map.of();
 			return null;

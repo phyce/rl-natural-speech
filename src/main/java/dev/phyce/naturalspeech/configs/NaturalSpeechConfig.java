@@ -24,6 +24,8 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String NARRATOR_VOICE = "narratorVoice";
 		public static final String NARRATE_EXAMINE = "narrateExamine";
 		public static final String READ_BOOKS_ALOUD = "readBooksAloud";
+		public static final String SHOW_READING_BUTTONS = "showReadingButtons";
+		public static final String SAVE_BOOKS_TO_LIBRARY = "saveBooksToLibrary";
 		public static final String MUTE_OTHERS_DURING_NARRATION = "muteOthersDuringNarration";
 		public static final String OTHERS_VOLUME_DURING_NARRATION = "othersVolumeDuringNarration";
 		public static final String AUTO_START = "autoStart";
@@ -325,6 +327,28 @@ public interface NaturalSpeechConfig extends Config {
 
 	@ConfigItem(
 		position=2,
+		keyName=ConfigKeys.SHOW_READING_BUTTONS,
+		name="Show Read aloud button",
+		description="Show the reading buttons on an open book, letter or note",
+		section=narratorSection
+	)
+	default boolean showReadingButtons() {
+		return true;
+	}
+
+	@ConfigItem(
+		position=3,
+		keyName=ConfigKeys.SAVE_BOOKS_TO_LIBRARY,
+		name="Save books to Library",
+		description="Add every book, letter or note you open to your Library",
+		section=narratorSection
+	)
+	default boolean saveBooksToLibrary() {
+		return true;
+	}
+
+	@ConfigItem(
+		position=4,
 		keyName=ConfigKeys.MUTE_OTHERS_DURING_NARRATION,
 		name="Mute other voices",
 		description="Mute every other voice while the narrator talks",
@@ -335,7 +359,7 @@ public interface NaturalSpeechConfig extends Config {
 	}
 
 	@ConfigItem(
-		position=3,
+		position=5,
 		keyName=ConfigKeys.OTHERS_VOLUME_DURING_NARRATION,
 		name="Other voices volume",
 		description="Volume of other voices while the narrator talks, if not muted",

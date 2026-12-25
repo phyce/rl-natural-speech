@@ -22,16 +22,18 @@ public class BookPreloader {
 	private final BookCatalog catalog;
 	private final VoiceManager voiceManager;
 	private final TextToSpeech textToSpeech;
+	private final BookLibrary library;
 	private final LibraryAudio libraryAudio;
 	private final Set<String> preloaded = new HashSet<>();
 
 	@Inject
 	public BookPreloader(NaturalSpeechConfig config, BookCatalog catalog, VoiceManager voiceManager, TextToSpeech textToSpeech,
-						 LibraryAudio libraryAudio) {
+						 BookLibrary library, LibraryAudio libraryAudio) {
 		this.config = config;
 		this.catalog = catalog;
 		this.voiceManager = voiceManager;
 		this.textToSpeech = textToSpeech;
+		this.library = library;
 		this.libraryAudio = libraryAudio;
 	}
 
@@ -48,7 +50,7 @@ public class BookPreloader {
 
 		for (Item item : event.getItemContainer().getItems()) {
 			BookCatalog.CatalogMatch book = catalog.findByItem(item.getId());
-			if (book == null) continue;
+			if (book == null || !library.keepsBook(book.getTitle())) continue;
 
 			String key = voiceID + "|" + book.getTitle();
 			if (preloaded.contains(key)) continue;

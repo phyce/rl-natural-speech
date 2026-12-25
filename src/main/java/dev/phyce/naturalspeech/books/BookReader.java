@@ -5,6 +5,7 @@ import com.google.inject.Singleton;
 import dev.phyce.naturalspeech.configs.NaturalSpeechConfig;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.exceptions.VoiceSelectionOutOfOption;
+import dev.phyce.naturalspeech.tts.AudioFolder;
 import dev.phyce.naturalspeech.tts.MagicUsernames;
 import dev.phyce.naturalspeech.tts.SpeechFailureListener;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
@@ -433,7 +434,8 @@ public class BookReader {
 		sentPage = fragment.getPage();
 		sentFragment = fragment;
 		try {
-			textToSpeech.speakBook(voiceID, fragment.getText(), libraryAudio.folderFor(readingTitle), failureListenerFor(fragment));
+			AudioFolder bookAudio = library.keepsBook(readingTitle) ? libraryAudio.folderFor(readingTitle) : null;
+			textToSpeech.speakBook(voiceID, fragment.getText(), bookAudio, failureListenerFor(fragment));
 		} catch (RuntimeException e) {
 			log.debug("Stopped reading {}, its voice is no longer available", readingTitle, e);
 			stop();
