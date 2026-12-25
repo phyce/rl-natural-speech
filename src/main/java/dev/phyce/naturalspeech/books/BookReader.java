@@ -376,7 +376,7 @@ public class BookReader {
 
 	private void startAt(int page, int offset) {
 		int lettersToSkip = offset;
-		while (lettersToSkip > 0 && pendingFragments.size() > 1 && pendingFragments.peek().getPage() == page) {
+		while (lettersToSkip > 0 && !pendingFragments.isEmpty() && pendingFragments.peek().getPage() == page) {
 			Fragment first = pendingFragments.poll();
 			int length = BookCatalog.normalize(first.getText()).length();
 			if (length > lettersToSkip) {

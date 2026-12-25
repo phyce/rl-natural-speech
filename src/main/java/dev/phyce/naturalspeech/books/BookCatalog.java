@@ -244,8 +244,11 @@ public class BookCatalog {
 		@CheckForNull
 		CatalogPosition positionOf(String shownText) {
 			String shown = normalize(shownText);
+			if (shown.isEmpty()) return null;
+			if (normalizedText.endsWith(shown)) return positionAt(normalizedText.length() - shown.length());
+
 			List<String> probes = sentencesOf(shownText, MINIMUM_PROBE_CHARACTERS);
-			if (shown.length() >= MINIMUM_PROBE_CHARACTERS) probes.add(0, startOf(shown));
+			if (shown.length() >= MINIMUM_PROBE_CHARACTERS) probes.addAll(0, List.of(shown, startOf(shown)));
 
 			for (String probe : probes) {
 				int foundAt = normalizedText.indexOf(probe);
