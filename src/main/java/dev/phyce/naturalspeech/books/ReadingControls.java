@@ -14,9 +14,12 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.CheckForNull;
 import javax.swing.SwingUtilities;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.input.MouseListener;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
@@ -25,6 +28,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 
 @Singleton
 public class ReadingControls extends Overlay implements MouseListener {
+	private static final String NO_VOICE_MESSAGE = "Natural Speech: start Piper or ElevenLabs to hear this.";
 	private static final Color BACKGROUND_COLOUR = new Color(62, 53, 41);
 	private static final Color BORDER_COLOUR = new Color(20, 17, 13);
 	private static final Color LABEL_COLOUR = new Color(0xff981f);
@@ -52,16 +56,19 @@ public class ReadingControls extends Overlay implements MouseListener {
 	private final NaturalSpeechConfig config;
 	private final BookReader bookReader;
 	private final ClientThread clientThread;
+	private final ChatMessageManager chatMessageManager;
 	private volatile Map<Control, Rectangle> controlAreas = Map.of();
 	@CheckForNull
 	private volatile Control hovered;
 
 	@Inject
-	public ReadingControls(Client client, NaturalSpeechConfig config, BookReader bookReader, ClientThread clientThread) {
+	public ReadingControls(Client client, NaturalSpeechConfig config, BookReader bookReader, ClientThread clientThread,
+						   ChatMessageManager chatMessageManager) {
 		this.client = client;
 		this.config = config;
 		this.bookReader = bookReader;
 		this.clientThread = clientThread;
+		this.chatMessageManager = chatMessageManager;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 	}
@@ -144,7 +151,7 @@ public class ReadingControls extends Overlay implements MouseListener {
 	private void press(Control control) {
 		switch (control) {
 			case READ:
-				bookReader.readShownBookFromStart();
+				if (!bookReader.readShownBookFromStart()) showNoVoiceMessage();
 				break;
 			case STOP:
 				bookReader.stop();
@@ -153,9 +160,16 @@ public class ReadingControls extends Overlay implements MouseListener {
 				bookReader.skipPage();
 				break;
 			case PLAY_PAGE:
-				bookReader.readFromShownPage();
+				if (!bookReader.readFromShownPage()) showNoVoiceMessage();
 				break;
 		}
+	}
+
+	private void showNoVoiceMessage() {
+		chatMessageManager.queue(QueuedMessage.builder()
+			.type(ChatMessageType.CONSOLE)
+			.runeLiteFormattedMessage(NO_VOICE_MESSAGE)
+			.build());
 	}
 
 	@CheckForNull

@@ -195,8 +195,8 @@ public class BookReader {
 		});
 	}
 
-	public void playFromStart(String title) {
-		play(title, Integer.MIN_VALUE);
+	public boolean playFromStart(String title) {
+		return play(title, Integer.MIN_VALUE);
 	}
 
 	public void stop() {
@@ -238,30 +238,25 @@ public class BookReader {
 		sentPage = next.getPage();
 	}
 
-	public void readShownBookFromStart() {
+	public boolean readShownBookFromStart() {
 		String title = shownTitle;
-		if (title != null) playFromStart(title);
+		return title == null || playFromStart(title);
 	}
 
-	public void readFromShownPage() {
+	public boolean readFromShownPage() {
 		refreshOpenBook();
 		String title = shownTitle;
 		ReadableInterface readable = openReadable;
-		if (title == null || readable == null || shownPages.isEmpty()) return;
+		if (title == null || readable == null || shownPages.isEmpty()) return true;
 
-		if (!shownFromCatalog) {
-			play(title, shownPageNumber(readable));
-			return;
-		}
+		if (!shownFromCatalog) return play(title, shownPageNumber(readable));
 
 		BookCatalog.CatalogPosition position = catalog.positionOf(title, visibleText(readable));
-		if (position == null) {
-			playFromStart(title);
-			return;
-		}
+		if (position == null) return playFromStart(title);
+		if (!play(title, position.getPage())) return false;
 
-		play(title, position.getPage());
 		startAt(position.getPage(), position.getOffset());
+		return true;
 	}
 
 	@CheckForNull
@@ -337,7 +332,7 @@ public class BookReader {
 		feed();
 	}
 
-	private void play(String title, int fromPage) {
+	private boolean play(String title, int fromPage) {
 		stop();
 
 		VoiceID voiceID;
@@ -345,7 +340,7 @@ public class BookReader {
 			voiceID = voiceManager.getNarratorVoiceID();
 		} catch (VoiceSelectionOutOfOption e) {
 			log.debug("No active voice to read {}", title);
-			return;
+			return false;
 		}
 
 		readingTitle = title;
@@ -357,6 +352,7 @@ public class BookReader {
 		audiblePage = first == null ? fromPage : first.getPage();
 		sentPage = audiblePage;
 		changed();
+		return true;
 	}
 
 	private void queuePagesFrom(int fromPage) {

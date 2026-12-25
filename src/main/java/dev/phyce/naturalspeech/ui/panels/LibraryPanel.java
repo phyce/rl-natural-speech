@@ -103,7 +103,7 @@ public class LibraryPanel extends PluginPanel {
 		playButton.setMargin(new Insets(2, 6, 2, 6));
 		playButton.addActionListener(event -> clientThread.invokeLater(() -> {
 			if (reading) bookReader.stop();
-			else bookReader.playFromStart(book.getTitle());
+			else if (!bookReader.playFromStart(book.getTitle())) SwingUtilities.invokeLater(this::showNoVoiceMessage);
 		}));
 
 		JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 4));
@@ -131,6 +131,10 @@ public class LibraryPanel extends PluginPanel {
 		row.add(text, BorderLayout.CENTER);
 		row.add(buttons, BorderLayout.EAST);
 		return row;
+	}
+
+	private void showNoVoiceMessage() {
+		JOptionPane.showMessageDialog(this, "Start Piper or ElevenLabs to hear this.", "Library", JOptionPane.INFORMATION_MESSAGE);
 	}
 
 	private boolean confirm(String question, String title) {
