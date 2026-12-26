@@ -485,17 +485,18 @@ public class BookReader {
 		if (readable == null) return;
 
 		Map<Integer, String> pages = readPages(readable);
-		if (pages.isEmpty() || shownFromCatalog) return;
+		if (pages.isEmpty()) return;
 
 		String shownText = String.join("\n", pages.values());
 		if (!shownText.equals(searchedText)) {
 			searchedText = shownText;
-			BookCatalog.CatalogMatch match = catalog.find(shownText);
-			if (match != null) {
-				showCatalogBook(match, shownText);
-				return;
+			if (!shownFromCatalog) {
+				BookCatalog.CatalogMatch match = catalog.find(shownText);
+				if (match != null) showCatalogBook(match);
 			}
+			if (shownFromCatalog) singlePageShown = showsWholeText(readable, shownText);
 		}
+		if (shownFromCatalog) return;
 
 		String title = shownTitle != null ? shownTitle : titleOf(readable, pages);
 		if (title.isEmpty()) return;
@@ -520,14 +521,13 @@ public class BookReader {
 		}
 	}
 
-	private void showCatalogBook(BookCatalog.CatalogMatch match, String shownText) {
+	private void showCatalogBook(BookCatalog.CatalogMatch match) {
 		String title = match.getTitle();
 		boolean readingEarlierPages = shownTitle != null && shownTitle.equals(readingTitle);
 		shownFromCatalog = true;
 		shownTitle = title;
 		shownPages = new TreeMap<>(match.getPages().tailMap(match.getFirstPage()));
 		library.setPages(title, match.getKind(), match.getPages());
-		singlePageShown = match.getPages().size() == 1 && showsWholeText(shownText, match.getPages().firstEntry().getValue());
 
 		if (title.equals(readingTitle)) {
 			queuePagesFrom(lastQueuedPage + 1);
@@ -538,7 +538,10 @@ public class BookReader {
 		}
 	}
 
-	private static boolean showsWholeText(String shownText, String wholeText) {
+	private boolean showsWholeText(ReadableInterface readable, String shownText) {
+		if (!readable.getPageComponents().isEmpty()) return false;
+
+		String wholeText = String.join("\n", library.getPages(shownTitle).values());
 		return BookCatalog.normalize(shownText).length() >= BookCatalog.normalize(wholeText).length() * WHOLE_TEXT_SHARE;
 	}
 
