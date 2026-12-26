@@ -50,6 +50,7 @@ public class BookReader {
 	private static final int TITLE_WORDS = 6;
 	private static final int CLICKED_NAME_TICKS = 50;
 	private static final int ELEVENLABS_PIECE_CHARACTERS = 300;
+	private static final double WHOLE_TEXT_SHARE = 0.9;
 	private static final Set<String> READ_OPTIONS = Set.of("Read", "Look-at", "Look", "Study", "Inspect");
 
 	private static final Map<Integer, ReadableInterface> READABLE_INTERFACES = readableInterfaces(
@@ -139,6 +140,7 @@ public class BookReader {
 	private int sheetPage = NONE;
 	private boolean autoReadStarted;
 	private boolean shownFromCatalog;
+	private boolean singlePageShown;
 	@CheckForNull
 	private String searchedText;
 
@@ -178,6 +180,10 @@ public class BookReader {
 	public boolean isReadingShown() {
 		String title = shownTitle;
 		return title != null && title.equals(readingTitle);
+	}
+
+	public boolean isSinglePageShown() {
+		return singlePageShown;
 	}
 
 	public void addListener(Runnable listener) {
@@ -309,6 +315,7 @@ public class BookReader {
 		sheetPage = NONE;
 		autoReadStarted = false;
 		shownFromCatalog = false;
+		singlePageShown = false;
 		searchedText = null;
 		finishedTitle = null;
 		clientThread.invokeAtTickEnd(this::refreshOpenBook);
@@ -485,7 +492,7 @@ public class BookReader {
 			searchedText = shownText;
 			BookCatalog.CatalogMatch match = catalog.find(shownText);
 			if (match != null) {
-				showCatalogBook(match);
+				showCatalogBook(match, shownText);
 				return;
 			}
 		}
@@ -499,6 +506,7 @@ public class BookReader {
 		shownTitle = title;
 		shownPages = pages;
 		library.addPages(title, pages);
+		singlePageShown = library.getPages(title).size() == 1;
 
 		if (title.equals(readingTitle)) {
 			queuePagesFrom(lastQueuedPage + 1);
@@ -512,13 +520,14 @@ public class BookReader {
 		}
 	}
 
-	private void showCatalogBook(BookCatalog.CatalogMatch match) {
+	private void showCatalogBook(BookCatalog.CatalogMatch match, String shownText) {
 		String title = match.getTitle();
 		boolean readingEarlierPages = shownTitle != null && shownTitle.equals(readingTitle);
 		shownFromCatalog = true;
 		shownTitle = title;
 		shownPages = new TreeMap<>(match.getPages().tailMap(match.getFirstPage()));
 		library.setPages(title, match.getKind(), match.getPages());
+		singlePageShown = match.getPages().size() == 1 && showsWholeText(shownText, match.getPages().firstEntry().getValue());
 
 		if (title.equals(readingTitle)) {
 			queuePagesFrom(lastQueuedPage + 1);
@@ -527,6 +536,10 @@ public class BookReader {
 			autoReadStarted = true;
 			play(title, match.getFirstPage());
 		}
+	}
+
+	private static boolean showsWholeText(String shownText, String wholeText) {
+		return BookCatalog.normalize(shownText).length() >= BookCatalog.normalize(wholeText).length() * WHOLE_TEXT_SHARE;
 	}
 
 	private Map<Integer, String> readPages(ReadableInterface readable) {

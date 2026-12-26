@@ -81,9 +81,7 @@ public class ReadingControls extends Overlay implements MouseListener {
 			return null;
 		}
 
-		List<Control> controls = bookReader.isReadingShown()
-			? List.of(Control.STOP, Control.NEXT_PAGE, Control.PLAY_PAGE)
-			: List.of(Control.READ, Control.PLAY_PAGE);
+		List<Control> controls = shownControls();
 		graphics.setFont(FontManager.getRunescapeFont());
 		FontMetrics metrics = graphics.getFontMetrics();
 		int height = metrics.getAscent() + PADDING * 2;
@@ -146,6 +144,13 @@ public class ReadingControls extends Overlay implements MouseListener {
 	public MouseEvent mouseExited(MouseEvent event) {
 		hovered = null;
 		return event;
+	}
+
+	private List<Control> shownControls() {
+		boolean reading = bookReader.isReadingShown();
+		if (bookReader.isSinglePageShown()) return List.of(reading ? Control.STOP : Control.READ);
+
+		return reading ? List.of(Control.STOP, Control.NEXT_PAGE, Control.PLAY_PAGE) : List.of(Control.READ, Control.PLAY_PAGE);
 	}
 
 	private void press(Control control) {
