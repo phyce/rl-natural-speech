@@ -10,6 +10,7 @@ import java.io.StringReader;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -45,6 +46,7 @@ public class BookCatalog {
 	private static final int MINIMUM_SENTENCE_CHARACTERS = 4;
 	private static final int MAXIMUM_PROBES = 5;
 	private static final int PROBE_CHARACTERS = 40;
+	private static final double MINIMUM_REPLACED_SHARE = 0.4;
 	private static final String PLAYER_NAME = "[player name]";
 
 	private final OkHttpClient httpClient;
@@ -107,6 +109,42 @@ public class BookCatalog {
 	public CatalogMatch findByItem(int itemId) {
 		CatalogBook book = booksByItem.get(itemId);
 		return book == null ? null : new CatalogMatch(book, 1);
+	}
+
+	public List<CatalogMatch> findReplacements(String savedTitle, Collection<String> savedPages) {
+		String savedText = normalize(String.join("\n", savedPages));
+		List<CatalogBook> currentBooks = books;
+		if (currentBooks.stream().anyMatch(book -> book.getNormalizedText().equals(savedText))) return List.of();
+
+		List<CatalogBook> containedBooks = currentBooks.stream()
+			.filter(book -> !book.getNormalizedText().isEmpty() && savedText.contains(book.getNormalizedText()))
+			.sorted(Comparator.comparingInt((CatalogBook book) -> book.getNormalizedText().length()).reversed())
+			.collect(Collectors.toList());
+
+		String remainingText = savedText;
+		int replacedLength = 0;
+		List<CatalogBook> replacements = new ArrayList<>();
+		for (CatalogBook book : containedBooks) {
+			String bookText = book.getNormalizedText();
+			if (!remainingText.contains(bookText)) continue;
+
+			remainingText = remainingText.replace(bookText, "\n");
+			replacedLength += bookText.length();
+			replacements.add(book);
+		}
+		if (replacedLength < savedText.length() * MINIMUM_REPLACED_SHARE) return findCorrected(savedTitle, savedPages);
+
+		return replacements.stream()
+			.sorted(Comparator.comparingInt(book -> savedText.indexOf(book.getNormalizedText())))
+			.map(book -> new CatalogMatch(book, 1))
+			.collect(Collectors.toList());
+	}
+
+	private List<CatalogMatch> findCorrected(String savedTitle, Collection<String> savedPages) {
+		CatalogMatch match = find(String.join("\n", savedPages));
+		boolean corrected = match != null && match.getTitle().equals(savedTitle)
+			&& !match.isDifferentPerPlayer() && !match.getBook().hasPlayerName();
+		return corrected ? List.of(match) : List.of();
 	}
 
 	private static List<String> sentencesOf(String text, int minimumCharacters) {
@@ -263,6 +301,10 @@ public class BookCatalog {
 		CatalogBook withPlayerName(String playerName) {
 			List<String> namedPages = pages.stream().map(page -> page.replace(PLAYER_NAME, playerName)).collect(Collectors.toList());
 			return namedPages.equals(pages) ? this : of(title, kind, differentPerPlayer, namedPages);
+		}
+
+		boolean hasPlayerName() {
+			return pages.stream().anyMatch(page -> page.contains(PLAYER_NAME));
 		}
 
 		TreeMap<Integer, String> numberedPages() {

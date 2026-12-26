@@ -190,10 +190,14 @@ public class NaturalSpeechPlugin extends Plugin {
 		try {
 			Filepath libraryDirectory = getPluginDirectory().joinSegment(LIBRARY_DIRECTORY);
 			libraryDirectory.createDirectories();
-			injector.getInstance(LibraryAudio.class).load(libraryDirectory);
+			LibraryAudio libraryAudio = injector.getInstance(LibraryAudio.class);
+			libraryAudio.load(libraryDirectory);
 			bookLibrary.load(libraryDirectory);
 			BookCatalog bookCatalog = injector.getInstance(BookCatalog.class);
-			bookCatalog.load(libraryDirectory, () -> bookLibrary.findMissingKinds(bookCatalog));
+			bookCatalog.load(libraryDirectory, () -> {
+				bookLibrary.replaceOutdatedBooks(bookCatalog).forEach(libraryAudio::deleteBook);
+				bookLibrary.findMissingKinds(bookCatalog);
+			});
 		} catch (IOException e) {
 			log.error("Failed to open the book library directory", e);
 		}

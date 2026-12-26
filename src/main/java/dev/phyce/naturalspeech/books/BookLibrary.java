@@ -129,6 +129,44 @@ public class BookLibrary {
 		return changed;
 	}
 
+	public List<String> replaceOutdatedBooks(BookCatalog catalog) {
+		List<String> removedTitles = new ArrayList<>();
+		synchronized (this) {
+			Map<String, TreeMap<Integer, String>> savedBooks = new LinkedHashMap<>(books);
+			boolean changed = false;
+			books.clear();
+			for (Map.Entry<String, TreeMap<Integer, String>> savedBook : savedBooks.entrySet()) {
+				String savedTitle = savedBook.getKey();
+				List<BookCatalog.CatalogMatch> replacements = catalog.findReplacements(savedTitle, savedBook.getValue().values());
+				if (replacements.isEmpty()) {
+					books.put(savedTitle, savedBook.getValue());
+					continue;
+				}
+
+				changed = true;
+				for (BookCatalog.CatalogMatch replacement : replacements) {
+					String title = replacement.getTitle();
+					boolean savedSeparately = !title.equals(savedTitle) && savedBooks.containsKey(title);
+					if (savedSeparately || books.containsKey(title)) continue;
+
+					books.put(title, replacement.getPages());
+					kinds.put(title, replacement.getKind());
+				}
+			}
+			if (!changed) return removedTitles;
+
+			for (String savedTitle : savedBooks.keySet()) {
+				if (books.containsKey(savedTitle)) continue;
+
+				kinds.remove(savedTitle);
+				removedTitles.add(savedTitle);
+			}
+			save();
+		}
+		notifyListeners();
+		return removedTitles;
+	}
+
 	public void findMissingKinds(BookCatalog catalog) {
 		synchronized (this) {
 			boolean changed = false;
