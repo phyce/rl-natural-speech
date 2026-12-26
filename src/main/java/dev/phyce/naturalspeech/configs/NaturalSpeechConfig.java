@@ -1,11 +1,13 @@
 package dev.phyce.naturalspeech.configs;
 
 import static dev.phyce.naturalspeech.configs.NaturalSpeechConfig.CONFIG_GROUP;
+import dev.phyce.naturalspeech.tts.SpeechSpeed;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(CONFIG_GROUP)
 public interface NaturalSpeechConfig extends Config {
@@ -16,7 +18,16 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String PERSONAL_VOICE = "personalVoice";
 		public static final String GLOBAL_NPC_VOICE = "globalNpcVoice";
 		public static final String SYSTEM_VOICE = "systemVoice";
+		public static final String CLAN_CHAT_VOICE = "clanChatVoice";
+		public static final String FRIENDS_CHAT_VOICE = "friendsChatVoice";
 		public static final String TWITCH_VOICE = "twitchVoice";
+		public static final String NARRATOR_VOICE = "narratorVoice";
+		public static final String NARRATE_EXAMINE = "narrateExamine";
+		public static final String READ_BOOKS_ALOUD = "readBooksAloud";
+		public static final String SHOW_READING_BUTTONS = "showReadingButtons";
+		public static final String SAVE_BOOKS_TO_LIBRARY = "saveBooksToLibrary";
+		public static final String MUTE_OTHERS_DURING_NARRATION = "muteOthersDuringNarration";
+		public static final String OTHERS_VOLUME_DURING_NARRATION = "othersVolumeDuringNarration";
 		public static final String AUTO_START = "autoStart";
 		public static final String DISTANCE_FADE = "distanceFade";
 		public static final String MASTER_VOLUME = "masterVolume";
@@ -39,6 +50,7 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String LOGIN_LOGOUT = "loginLogout";
 		public static final String TWITCH_CHAT = "twitchChat";
 		public static final String MUTE_GRAND_EXCHANGE = "muteGrandExchange";
+		public static final String MUTE_MASTERING_MIXOLOGY = "muteMasteringMixology";
 		public static final String MUTE_SELF = "muteSelf";
 		public static final String MUTE_OTHERS = "muteOthers";
 		public static final String MUTE_LEVEL_THRESHOLD = "muteLevelThreshold";
@@ -55,6 +67,9 @@ public interface NaturalSpeechConfig extends Config {
 		public static final String ELEVENLABS_API_KEY = "elevenLabsApiKey";
 		public static final String ELEVENLABS_CACHE = "elevenLabsCache";
 		public static final String ELEVENLABS_CACHE_SIZE = "elevenLabsCacheSize";
+		public static final String PIPER_SPEED = "piperSpeed";
+		public static final String ELEVENLABS_SPEED = "elevenLabsSpeed";
+		public static final String SHOW_SIDEBAR_ICON = "showSidebarIcon";
 	}
 
 	//<editor-fold desc="> General Settings">
@@ -65,12 +80,19 @@ public interface NaturalSpeechConfig extends Config {
 	)
 	String generalSettingsSection = "generalSettingsSection";
 
+	@ConfigSection(
+		name="Voice overrides",
+		description="Specify voices for channels and types of messages",
+		position=1
+	)
+	String voiceOverridesSection = "voiceOverridesSection";
+
 	@ConfigItem(
 		position=1,
 		keyName=ConfigKeys.PERSONAL_VOICE,
 		name="Personal voice ID",
 		description="Choose one of the voices for your character, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 
 	)
 	default String personalVoiceID() {
@@ -82,7 +104,7 @@ public interface NaturalSpeechConfig extends Config {
 		keyName=ConfigKeys.GLOBAL_NPC_VOICE,
 		name="Global default NPC voice",
 		description="Choose one of the voices for all NPCs, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 	)
 	default String globalNpcVoice() {
 		return "";
@@ -93,7 +115,7 @@ public interface NaturalSpeechConfig extends Config {
 		keyName=ConfigKeys.SYSTEM_VOICE,
 		name="System message voice",
 		description="Choose one of the voices for system messages, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 
 	)
 	default String systemVoice() {
@@ -105,9 +127,42 @@ public interface NaturalSpeechConfig extends Config {
 		keyName=ConfigKeys.TWITCH_VOICE,
 		name="Twitch chat voice",
 		description="Choose one of the voices for Twitch chat, example: libritts:0",
-		section=generalSettingsSection
+		section=voiceOverridesSection
 	)
 	default String twitchVoice() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=5,
+		keyName=ConfigKeys.CLAN_CHAT_VOICE,
+		name="Clan chat voice",
+		description="Voice for clan members without a custom voice, example: libritts:0",
+		section=voiceOverridesSection
+	)
+	default String clanChatVoice() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=6,
+		keyName=ConfigKeys.FRIENDS_CHAT_VOICE,
+		name="Friends chat voice",
+		description="Voice for friends chat members without a custom voice, example: libritts:0",
+		section=voiceOverridesSection
+	)
+	default String friendsChatVoice() {
+		return "";
+	}
+
+	@ConfigItem(
+		position=7,
+		keyName=ConfigKeys.NARRATOR_VOICE,
+		name="Narrator voice",
+		description="Choose one voice for message boxes and books, example: libritts:0",
+		section=voiceOverridesSection
+	)
+	default String narratorVoice() {
 		return "";
 	}
 
@@ -180,17 +235,6 @@ public interface NaturalSpeechConfig extends Config {
 	}
 
 	@ConfigItem(
-		position=11,
-		keyName=ConfigKeys.MESSAGE_DUPLICATE_SUPPRESSOR,
-		name="Silence duplicate messages",
-		description="Prevents the same message from being constantly spammed",
-		section=generalSettingsSection
-	)
-	default boolean messageDuplicateSuppressorEnabled() {
-		return true;
-	}
-
-	@ConfigItem(
 		position=12,
 		keyName=ConfigKeys.SEQUENTIAL_PLAYBACK,
 		name="Single public message queue",
@@ -213,26 +257,125 @@ public interface NaturalSpeechConfig extends Config {
 		return 30;
 	}
 
-	//	@ConfigItem(
-	//		position=5,
-	//		keyName="playbackSpeed",
-	//		name="Playback speed",
-	//		description="The speed at which to play audio",
-	//		section=generalSettingsSection
-	//
-	//	)
-	//	@Range(min = 1, max = 500)
-	//	default int playbackSpeed() {
-	//		return 100;
-	//	}
+	@ConfigItem(
+		position=14,
+		keyName=ConfigKeys.PIPER_SPEED,
+		name="Piper speed",
+		description="How fast Piper voices talk",
+		section=generalSettingsSection
+	)
+	@Units(Units.PERCENT)
+	@Range(min=SpeechSpeed.MIN_PIPER_PERCENT, max=SpeechSpeed.MAX_PIPER_PERCENT)
+	default int piperSpeed() {
+		return SpeechSpeed.DEFAULT_PERCENT;
+	}
+
+	@ConfigItem(
+		position=15,
+		keyName=ConfigKeys.ELEVENLABS_SPEED,
+		name="ElevenLabs speed",
+		description="How fast ElevenLabs voices talk",
+		section=generalSettingsSection
+	)
+	@Units(Units.PERCENT)
+	@Range(min=SpeechSpeed.MIN_ELEVENLABS_PERCENT, max=SpeechSpeed.MAX_ELEVENLABS_PERCENT)
+	default int elevenLabsSpeed() {
+		return SpeechSpeed.DEFAULT_PERCENT;
+	}
+
+	@ConfigItem(
+		position=16,
+		keyName=ConfigKeys.SHOW_SIDEBAR_ICON,
+		name="Show sidebar icon",
+		description="Show the Natural Speech button in the sidebar",
+		section=generalSettingsSection
+	)
+	default boolean showSidebarIcon() {
+		return true;
+	}
 
 	//</editor-fold>
+
+	@ConfigSection(
+		name="Narrator",
+		description="Narrator settings",
+		position=2
+	)
+	String narratorSection = "narratorSection";
+
+	@ConfigItem(
+		position=0,
+		keyName=ConfigKeys.NARRATE_EXAMINE,
+		name="Narrate examine text",
+		description="Read examine text in the narrator voice instead of yours",
+		section=narratorSection
+	)
+	default boolean narrateExamine() {
+		return false;
+	}
+
+	@ConfigItem(
+		position=1,
+		keyName=ConfigKeys.READ_BOOKS_ALOUD,
+		name="Auto read books on open",
+		description="Play the audiobook when you open a book, letter or note",
+		section=narratorSection
+	)
+	default boolean readBooksAloud() {
+		return false;
+	}
+
+	@ConfigItem(
+		position=2,
+		keyName=ConfigKeys.SHOW_READING_BUTTONS,
+		name="Show audiobook buttons",
+		description="Show the audiobook buttons on an open book, letter or note",
+		section=narratorSection
+	)
+	default boolean showReadingButtons() {
+		return true;
+	}
+
+	@ConfigItem(
+		position=3,
+		keyName=ConfigKeys.SAVE_BOOKS_TO_LIBRARY,
+		name="Save books to Library",
+		description="Add every book, letter or note you open to your Library",
+		section=narratorSection
+	)
+	default boolean saveBooksToLibrary() {
+		return true;
+	}
+
+	@ConfigItem(
+		position=4,
+		keyName=ConfigKeys.MUTE_OTHERS_DURING_NARRATION,
+		name="Mute other voices",
+		description="Mute every other voice while the narrator talks",
+		section=narratorSection
+	)
+	default boolean muteOthersDuringNarration() {
+		return false;
+	}
+
+	@ConfigItem(
+		position=5,
+		keyName=ConfigKeys.OTHERS_VOLUME_DURING_NARRATION,
+		name="Other voices volume",
+		description="Volume of other voices while the narrator talks, if not muted",
+		section=narratorSection
+	)
+	@Units(Units.PERCENT)
+	@Range(min=0, max=100)
+	default int othersVolumeDuringNarration() {
+		return 50;
+	}
 
 	//<editor-fold desc="> Speech Generation Settings">
 	@ConfigSection(
 		name=ConfigKeys.SPEECH_GENERATION,
 		description="Settings to choose which messages should be played",
-		position=1
+		position=3
 	)
 	String ttsOptionsSection = "ttsOptionsSection";
 
@@ -428,7 +571,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="Mute",
 		description="Change mute settings here",
-		position=2
+		position=4
 	)
 	String muteOptionsSection = "muteOptionsSection";
 
@@ -478,6 +621,27 @@ public interface NaturalSpeechConfig extends Config {
 		return true;
 	}
 
+	@ConfigItem(
+		position=4,
+		keyName=ConfigKeys.MUTE_MASTERING_MIXOLOGY,
+		name="Mastering Mixology",
+		description="Do not read game messages and rewards in the Mastering Mixology lab.",
+		section=muteOptionsSection
+	)
+	default boolean muteMasteringMixology() {
+		return true;
+	}
+
+	@ConfigItem(
+		position=5,
+		keyName=ConfigKeys.MESSAGE_DUPLICATE_SUPPRESSOR,
+		name="Duplicate messages",
+		description="Prevents the same message from being constantly spammed",
+		section=muteOptionsSection
+	)
+	default boolean messageDuplicateSuppressorEnabled() {
+		return true;
+	}
 
 
 	@ConfigItem(
@@ -509,7 +673,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="Other",
 		description="Other settings",
-		position=4
+		position=6
 	)
 	String otherOptionsSection = "otherOptionsSection";
 
@@ -556,7 +720,7 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigSection(
 		name="ElevenLabs",
 		description="ElevenLabs settings",
-		position=3
+		position=5
 	)
 	String elevenLabsSection = "elevenLabsSection";
 

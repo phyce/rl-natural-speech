@@ -70,11 +70,17 @@ Piper status should update to `Running`, which means the plugin is ready to go!
 
 ![](https://narration.studio/storage/runelite/naturalspeech-6.png)
 
-## Setting up [Elevenlabs]((https://elevenlabs.io))
+## Setting up [Elevenlabs](https://elevenlabs.io)
 
-Sign up or log in to https://elevenlabs.io and create an API key in https://elevenlabs.io/app/developers/api-keys with access to Text to speech.
+Sign up or log in to https://elevenlabs.io and create an API key in https://elevenlabs.io/app/developers/api-keys with these two permissions:
 
-![](https://narration.studio/storage/runelite/naturalspeech-7.png)
+- **Text to Speech**: `Access`
+- **Voices**: `Read`
+
+Without read access to **Voices**, the plugin can't load your voices. If you already have a key, you can change its permissions on the same page.
+
+![](https://narration.studio/storage/runelite/naturalspeech-7.png)<br/>
+_The screenshot only shows Text to Speech Endpoint toggle. Make sure to also set read to **Voices** which is further down below._
 
 Copy the key that appears on the screen that starts with `sk_`
 

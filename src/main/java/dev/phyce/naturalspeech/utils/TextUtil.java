@@ -1,12 +1,42 @@
 package dev.phyce.naturalspeech.utils;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.runelite.client.util.Text;
 
 public final class TextUtil {
+	private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?]|[.!?][\"'\u2019\u201d)\\]])\\s+");
+	private static final Pattern CLAUSE_BREAK = Pattern.compile("(?<=[.!?,;:]|[.!?,;:][\"'\u2019\u201d)\\]])\\s+");
+
+	public static List<String> groupSentences(String text, int maxCharacters) {
+		List<String> pieces = new ArrayList<>();
+		StringBuilder piece = new StringBuilder();
+		for (String sentence : SENTENCE_BREAK.split(text.trim())) {
+			if (sentence.isBlank()) continue;
+
+			String trimmed = sentence.trim();
+			if (piece.length() > 0 && piece.length() + 1 + trimmed.length() > maxCharacters) {
+				pieces.add(piece.toString());
+				piece.setLength(0);
+			}
+			if (piece.length() > 0) piece.append(' ');
+			piece.append(trimmed);
+		}
+		if (piece.length() > 0) pieces.add(piece.toString());
+		return pieces;
+	}
+
+	public static List<String> splitClauses(String text) {
+		List<String> clauses = new ArrayList<>();
+		for (String clause : CLAUSE_BREAK.split(text.trim())) {
+			if (!clause.isBlank()) clauses.add(clause.trim());
+		}
+		return clauses;
+	}
 
 	public static List<String> splitSentence(String sentence) {
 		final int softLimit = 40;
@@ -26,7 +56,7 @@ public final class TextUtil {
 					continue;
 				}
 
-				if (token.matches(".*[,-;/]$") && currentFragment.length() > softLimit) {
+				if (token.matches(".*[,;/-]$") && currentFragment.length() > softLimit) {
 					fragments.add(currentFragment.toString().trim());
 					currentFragment.setLength(0);
 					continue;
@@ -42,6 +72,7 @@ public final class TextUtil {
 					fragments.add(currentFragment.toString().trim());
 					currentFragment.setLength(0);
 				}
+				if (currentFragment.length() > 0) currentFragment.append(' ');
 				currentFragment.append(token);
 			}
 
@@ -164,12 +195,36 @@ public final class TextUtil {
 		return input.replaceAll("<[^>]+>", "");
 	}
 
-	private static final Pattern CHAT_TAG_PATTERN = Pattern.compile("<(?!lt>|gt>)[^>]+>");
+	private static final Pattern VARIABLE_TAG_PATTERN =
+		Pattern.compile("<([a-z]+_[a-z0-9_]+)(?:=([^>]*)|:[a-z0-9_]+)?>");
+	private static final Pattern COLOUR_MACRO_PATTERN = Pattern.compile("@[a-z][a-z0-9_]*@");
+	private static final Pattern BROADCAST_ID_PREFIX_PATTERN = Pattern.compile("^[A-Z]+_ID:\\d+\\|");
+	private static final Pattern WHITESPACE_PATTERN = Pattern.compile("[\\s\\u00A0]+");
 
 	public static String stripChatTags(String text) {
-		return CHAT_TAG_PATTERN.matcher(text).replaceAll("")
-			.replace("<lt>", "<")
-			.replace("<gt>", ">");
+		if (text == null || text.isEmpty()) return text;
+		text = BROADCAST_ID_PREFIX_PATTERN.matcher(text).replaceFirst("");
+		text = resolveVariableTags(text);
+		text = COLOUR_MACRO_PATTERN.matcher(text).replaceAll("");
+		text = text.replace("-<br>", "-").replace("<br>", " ")
+			.replace("-<n>", "-").replace("<n>", " ");
+		text = Text.unescapeJagex(text);
+		return WHITESPACE_PATTERN.matcher(text).replaceAll(" ").trim();
+	}
+
+	private static String resolveVariableTags(String text) {
+		if (text.indexOf('<') < 0) return text;
+		Map<String, String> values = new HashMap<>();
+		Matcher matcher = VARIABLE_TAG_PATTERN.matcher(text);
+		StringBuilder result = new StringBuilder();
+		while (matcher.find()) {
+			String replacement = "";
+			if (matcher.group(2) != null) values.put(matcher.group(1), matcher.group(2));
+			else replacement = values.getOrDefault(matcher.group(1), "");
+			matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+		}
+		matcher.appendTail(result);
+		return result.toString();
 	}
 
 }

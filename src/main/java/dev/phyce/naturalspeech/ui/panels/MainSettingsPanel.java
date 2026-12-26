@@ -1,6 +1,8 @@
 package dev.phyce.naturalspeech.ui.panels;
 
+import com.google.common.html.HtmlEscapers;
 import com.google.inject.Inject;
+import dev.phyce.naturalspeech.NaturalSpeechPlugin;
 import dev.phyce.naturalspeech.enums.ElevenLabsModel;
 import dev.phyce.naturalspeech.enums.SpeechEngine;
 import dev.phyce.naturalspeech.enums.SpeechType;
@@ -12,6 +14,7 @@ import dev.phyce.naturalspeech.tts.piper.Piper;
 import dev.phyce.naturalspeech.tts.TextToSpeech;
 import dev.phyce.naturalspeech.tts.VoiceManager;
 import dev.phyce.naturalspeech.tts.VoiceSource;
+import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsErrorNotice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoiceRepository;
 import dev.phyce.naturalspeech.ui.components.CollapsibleSection;
 import dev.phyce.naturalspeech.utils.OSValidator;
@@ -27,6 +30,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -63,6 +68,7 @@ import net.runelite.client.util.SwingUtil;
 public class MainSettingsPanel extends PluginPanel {
 
 	private static final EmptyBorder BORDER_PADDING = new EmptyBorder(6, 6, 6, 6);
+	private static final String VERSION_RESOURCE = "version.txt";
 	private static final ImageIcon START_ICON =
 		new ImageIcon(ImageUtil.loadImageResource(MainSettingsPanel.class, "start.png"));
 	private static final ImageIcon STOP_ICON =
@@ -78,6 +84,7 @@ public class MainSettingsPanel extends PluginPanel {
 	private final TextToSpeech textToSpeech;
 	private final NaturalSpeechRuntimeConfig runtimeConfig;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
+	private final ElevenLabsErrorNotice elevenLabsErrorNotice;
 	private final List<ModelRepository.ModelRepositoryListener> modelRepositoryListeners;
 	private final List<TextToSpeech.TextToSpeechListener> textToSpeechListeners = new ArrayList<>();
 	private final Runnable statusListener = () -> SwingUtilities.invokeLater(this::refreshStatus);
@@ -88,6 +95,7 @@ public class MainSettingsPanel extends PluginPanel {
 	private final JLabel piperStatusLabel = buildStatusLabel();
 	private final JButton piperToggleButton = new JButton();
 	private final JLabel elevenLabsStatusLabel = buildStatusLabel();
+	private final JLabel elevenLabsErrorLabel = new JLabel("", SwingConstants.CENTER);
 	private final JButton elevenLabsToggleButton = new JButton();
 	private final JButton reloadVoicesButton = new JButton("Reload voices");
 	private final JButton clearCacheButton = new JButton("Clear cache");
@@ -104,6 +112,7 @@ public class MainSettingsPanel extends PluginPanel {
 		TextToSpeech textToSpeech,
 		NaturalSpeechRuntimeConfig runtimeConfig,
 		ElevenLabsVoiceRepository elevenLabsVoiceRepository,
+		ElevenLabsErrorNotice elevenLabsErrorNotice,
 		VoiceManager voiceManager
 	) {
 		super(false);
@@ -114,6 +123,7 @@ public class MainSettingsPanel extends PluginPanel {
 		this.voiceManager = voiceManager;
 		this.runtimeConfig = runtimeConfig;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
+		this.elevenLabsErrorNotice = elevenLabsErrorNotice;
 		this.modelRepositoryListeners = new ArrayList<>();
 
 		this.setLayout(new BorderLayout());
@@ -187,6 +197,7 @@ public class MainSettingsPanel extends PluginPanel {
 		});
 		elevenLabsVoiceRepository.addListener(statusListener);
 		elevenLabsVoiceRepository.addListener(speechGenerationListener);
+		elevenLabsErrorNotice.addListener(statusListener);
 
 		refreshStatus();
 		refreshSpeechGeneration();
@@ -197,11 +208,30 @@ public class MainSettingsPanel extends PluginPanel {
 		buildSection("History", "The history of played voices played.", true);
 	}
 
+	private static String readVersion() {
+		try (InputStream stream = NaturalSpeechPlugin.class.getResourceAsStream(VERSION_RESOURCE)) {
+			if (stream == null) return "";
+			return new String(stream.readAllBytes(), StandardCharsets.UTF_8).trim();
+		}
+		catch (IOException e) {
+			log.error("Failed to read the plugin version", e);
+			return "";
+		}
+	}
+
 	public void buildHeaderSegment() {
 		JLabel titleLabel = new JLabel("Natural Speech", JLabel.CENTER);
 		titleLabel.setFont(new Font("Sans", Font.BOLD, 24));
 		titleLabel.setBorder(new EmptyBorder(1, 0, 1, 0));
 		mainContentPanel.add(titleLabel);
+
+		String version = readVersion();
+		if (!version.isEmpty()) {
+			JLabel versionLabel = new JLabel("v" + version, JLabel.CENTER);
+			versionLabel.setFont(FontManager.getRunescapeSmallFont());
+			versionLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			mainContentPanel.add(versionLabel);
+		}
 
 		// Instructions Link
 		JLabel instructionsLink =
@@ -211,13 +241,13 @@ public class MainSettingsPanel extends PluginPanel {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				try {
-					LinkBrowser.browse("https://github.com/phyce/rl-natural-speech/tree/master-1.2");
+					LinkBrowser.browse("https://github.com/phyce/rl-natural-speech#readme");
 				} catch (Exception ex) {
 					log.error("Error opening instruction link.", ex);
 				}
 			}
 		});
-		instructionsLink.setBorder(new EmptyBorder(0, 0, 5, 0));
+		instructionsLink.setBorder(new EmptyBorder(0, 0, 2, 0));
 		mainContentPanel.add(instructionsLink);
 
 		// Discord Link
@@ -234,7 +264,7 @@ public class MainSettingsPanel extends PluginPanel {
 				}
 			}
 		});
-		discordLink.setBorder(new EmptyBorder(0, 0, 5, 0));
+		discordLink.setBorder(new EmptyBorder(3, 0, 5, 0));
 		mainContentPanel.add(discordLink);
 
 	}
@@ -263,7 +293,7 @@ public class MainSettingsPanel extends PluginPanel {
 
 		List<ModelRepository.ModelURL> modelURLS = modelRepository.getModelURLS();
 		for (ModelRepository.ModelURL modelUrl : modelURLS) {
-			ModelListItem listItem = new ModelListItem(textToSpeech, modelRepository, modelUrl);
+			ModelListItem listItem = new ModelListItem(textToSpeech, modelRepository, modelUrl, clientThread);
 			section.getContent().add(listItem);
 
 			ModelRepository.ModelRepositoryListener modelRepoListener = new ModelRepository.ModelRepositoryListener() {
@@ -337,6 +367,9 @@ public class MainSettingsPanel extends PluginPanel {
 			}
 		}));
 		elevenLabsStatusSection.getContent().add(buildStatusRow(elevenLabsStatusLabel, elevenLabsToggleButton));
+
+		elevenLabsErrorLabel.setForeground(ColorScheme.PROGRESS_ERROR_COLOR);
+		elevenLabsStatusSection.getContent().add(elevenLabsErrorLabel);
 
 		reloadVoicesButton.addActionListener(e -> textToSpeech.refreshElevenLabsVoices());
 
@@ -533,6 +566,9 @@ public class MainSettingsPanel extends PluginPanel {
 			setStatus(elevenLabsStatusLabel, "Ready", Color.GREEN.darker(),
 				voiceCount + " ElevenLabs voices available.");
 		}
+		String latestError = elevenLabsErrorNotice.getLatestError();
+		elevenLabsErrorLabel.setText(latestError == null ? "" : "<html><body style='width:150px'><center>"
+			+ HtmlEscapers.htmlEscaper().escape(latestError) + "</center></body></html>");
 		setToggle(elevenLabsToggleButton, started, "ElevenLabs");
 		reloadVoicesButton.setEnabled(started && !loading);
 		clearCacheButton.setEnabled(started);
@@ -633,7 +669,7 @@ public class MainSettingsPanel extends PluginPanel {
 
 				// if text to speech is running, restart
 				if (textToSpeech.isPiperStarted()) {
-					textToSpeech.stopPiper();
+					clientThread.invokeLater(textToSpeech::stopPiper);
 				}
 
 				piperPathInvalid = false;

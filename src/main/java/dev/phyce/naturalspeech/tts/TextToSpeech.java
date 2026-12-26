@@ -18,6 +18,7 @@ import dev.phyce.naturalspeech.helpers.PluginHelper;
 import dev.phyce.naturalspeech.macos.MacUnquarantine;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsCache;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsEngine;
+import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsErrorNotice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoice;
 import dev.phyce.naturalspeech.tts.elevenlabs.ElevenLabsVoiceRepository;
 import dev.phyce.naturalspeech.tts.piper.Piper;
@@ -31,6 +32,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.annotation.CheckForNull;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +56,7 @@ public class TextToSpeech {
 	private final ModelRepository modelRepository;
 	private final NaturalSpeechConfig config;
 	private final ElevenLabsVoiceRepository elevenLabsVoiceRepository;
+	private final ElevenLabsErrorNotice elevenLabsErrorNotice;
 	private final OkHttpClient httpClient;
 	private final Gson gson;
 
@@ -60,7 +64,10 @@ public class TextToSpeech {
 
 	private static final String COMMON_ABBREVIATIONS_RESOURCE = "common_abbreviations.txt";
 
-	private final java.util.concurrent.atomic.AtomicInteger dialogGen = new java.util.concurrent.atomic.AtomicInteger(0);
+	private static final Set<String> NARRATION_QUEUES = Set.of(MagicUsernames.NARRATOR, MagicUsernames.BOOK);
+
+	private final Map<String, AtomicInteger> queueGenerations =
+		Map.of(MagicUsernames.DIALOG, new AtomicInteger(), MagicUsernames.BOOK, new AtomicInteger());
 	private final PlaybackGate playbackGate;
 	@Getter
 	private ModelConfig modelConfig;
@@ -81,6 +88,7 @@ public class TextToSpeech {
 		NaturalSpeechRuntimeConfig runtimeConfig,
 		NaturalSpeechConfig config,
 		ElevenLabsVoiceRepository elevenLabsVoiceRepository,
+		ElevenLabsErrorNotice elevenLabsErrorNotice,
 		OkHttpClient httpClient,
 		Gson gson) {
 		this.runtimeConfig = runtimeConfig;
@@ -89,9 +97,11 @@ public class TextToSpeech {
 		this.modelRepository = modelRepository;
 		this.config = config;
 		this.elevenLabsVoiceRepository = elevenLabsVoiceRepository;
+		this.elevenLabsErrorNotice = elevenLabsErrorNotice;
 		this.httpClient = httpClient;
 		this.gson = gson;
-		this.playbackGate = new PlaybackGate(config::sequentialPlaybackEnabled, config::sequentialPlaybackQueueSize);
+		this.playbackGate = new PlaybackGate(config::sequentialPlaybackEnabled, config::sequentialPlaybackQueueSize,
+			config::muteOthersDuringNarration, config::othersVolumeDuringNarration);
 
 		loadModelConfig();
 	}
@@ -128,6 +138,18 @@ public class TextToSpeech {
 		}
 	}
 
+	public void restartPiper() {
+		for (Piper piper : List.copyOf(pipers.values())) {
+			ModelRepository.ModelLocal modelLocal = piper.getModelLocal();
+			try {
+				if (piper.countAlive() == 0) startPiperForModel(modelLocal);
+				else piper.restart(modelConfig.getModelProcessCount(modelLocal.getModelName()), piperLengthScale(modelLocal));
+			} catch (IOException e) {
+				log.error("Failed to restart {}", modelLocal.getModelName(), e);
+			}
+		}
+	}
+
 	public void stopPiper() {
 		piperStarted = false;
 		for (Piper piper : pipers.values()) {
@@ -159,6 +181,26 @@ public class TextToSpeech {
 
 	public void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName)
 		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speak(voiceID, text, distance, volumeBoostPercent, audioQueueName, NARRATION_QUEUES.contains(audioQueueName), null, null);
+	}
+
+	public void speakNarration(VoiceID voiceID, String text, String audioQueueName)
+		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speak(voiceID, text, 0, 0, audioQueueName, true, null, null);
+	}
+
+	public void speakBook(VoiceID voiceID, String text, @CheckForNull AudioFolder bookAudio, SpeechFailureListener failureListener)
+		throws ModelLocalUnavailableException, PiperNotActiveException {
+		speak(voiceID, text, 0, 0, MagicUsernames.BOOK, true, bookAudio, failureListener);
+	}
+
+	public void setReadingBook(boolean readingBook) {
+		playbackGate.setReadingBook(readingBook);
+	}
+
+	private void speak(VoiceID voiceID, String text, int distance, int volumeBoostPercent, String audioQueueName, boolean narration,
+					   @CheckForNull AudioFolder bookAudio, @CheckForNull SpeechFailureListener failureListener)
+		throws ModelLocalUnavailableException, PiperNotActiveException {
 		assert distance >= 0;
 		try {
 			boolean isElevenLabs = voiceID.getEngine() == SpeechEngine.ELEVENLABS;
@@ -176,21 +218,23 @@ public class TextToSpeech {
 				return;
 			}
 
-			int generation = MagicUsernames.DIALOG.equals(audioQueueName) ? dialogGen.get() : -1;
+			int generation = currentGeneration(audioQueueName);
 			float volume = getVolumeWithDistance(distance, volumeBoostPercent);
 
 			if (isElevenLabs) {
 				ElevenLabsEngine engine = elevenLabsEngine;
-				if (engine != null) engine.speak(text, voiceID, volume, audioQueueName, generation);
+				if (engine != null) {
+					engine.speak(text, voiceID, volume, audioQueueName, generation, narration, bookAudio, failureListener);
+				}
 				return;
 			}
 
 			Piper piper = pipers.get(voiceID.modelName);
 			if (piper == null) return;
 
-			List<String> fragments = queued ? List.of(text) : splitSentence(text);
+			List<String> fragments = queued || MagicUsernames.BOOK.equals(audioQueueName) ? List.of(text) : splitSentence(text);
 			for (String sentence : fragments) {
-				piper.speak(sentence, voiceID, volume, audioQueueName, generation);
+				piper.speak(sentence, voiceID, volume, audioQueueName, generation, narration, bookAudio);
 			}
 		} catch (IOException e) {
 			throw new RuntimeException("Error loading " + voiceID, e);
@@ -207,6 +251,34 @@ public class TextToSpeech {
 			total += engine.pendingAudioCount();
 		}
 		return total;
+	}
+
+	public boolean preload(VoiceID voiceID, String text, AudioFolder bookAudio) {
+		ElevenLabsEngine engine = elevenLabsEngine;
+		if (engine == null || voiceID.getEngine() != SpeechEngine.ELEVENLABS) return false;
+
+		engine.preload(text, voiceID, bookAudio);
+		return true;
+	}
+
+	public int pendingAudioCount(String audioQueueName) {
+		int total = 0;
+		for (Piper piper : pipers.values()) {
+			total += piper.pendingAudioCount(audioQueueName);
+		}
+		ElevenLabsEngine engine = elevenLabsEngine;
+		if (engine != null) {
+			total += engine.pendingAudioCount(audioQueueName);
+		}
+		return total;
+	}
+
+	public boolean isAudioQueuePlaying(String audioQueueName) {
+		for (Piper piper : pipers.values()) {
+			if (piper.isPlaying(audioQueueName)) return true;
+		}
+		ElevenLabsEngine engine = elevenLabsEngine;
+		return engine != null && engine.isPlaying(audioQueueName);
 	}
 
 	public String expandShortenedPhrases(String text) {
@@ -250,9 +322,8 @@ public class TextToSpeech {
 	}
 
 	public void silenceQueue(String queueName) {
-		if (MagicUsernames.DIALOG.equals(queueName)) {
-			dialogGen.incrementAndGet();
-		}
+		AtomicInteger generation = queueGenerations.get(queueName);
+		if (generation != null) generation.incrementAndGet();
 		for (Piper piper : pipers.values()) {
 			piper.silenceQueue(queueName);
 		}
@@ -260,6 +331,11 @@ public class TextToSpeech {
 		if (engine != null) {
 			engine.silenceQueue(queueName);
 		}
+	}
+
+	private int currentGeneration(String queueName) {
+		AtomicInteger generation = queueGenerations.get(queueName);
+		return generation == null ? -1 : generation.get();
 	}
 
 	public void clearAllAudioQueues() {
@@ -276,6 +352,7 @@ public class TextToSpeech {
 		for (Map<String, AudioQueue> namedAudioQueueMap : namedAudioQueueMaps()) {
 			namedAudioQueueMap.forEach((audioQueueName, audioQueue) -> {
 				if (audioQueueName.equals(MagicUsernames.DIALOG)) return;
+				if (NARRATION_QUEUES.contains(audioQueueName)) return;
 				if (audioQueueName.equals(PluginHelper.getLocalPlayerUsername())) return;
 				if (audioQueueName.equals(username)) return;
 				audioQueue.queue.clear();
@@ -342,8 +419,9 @@ public class TextToSpeech {
 			modelLocal,
 			runtimeConfig.getPiperPath(),
 			modelConfig.getModelProcessCount(modelLocal.getModelName()),
-			dialogGen::get,
-			playbackGate
+			this::currentGeneration,
+			playbackGate,
+			piperLengthScale(modelLocal)
 		);
 
 		// Careful, PiperProcess listeners are not called on the client thread
@@ -351,7 +429,11 @@ public class TextToSpeech {
 			new Piper.PiperProcessLifetimeListener() {
 				@Override
 				public void onPiperProcessExit(PiperProcess process) {
-					clientThread.invokeLater(() -> triggerOnPiperExit(piper));
+					clientThread.invokeLater(() -> {
+						Piper current = pipers.get(modelLocal.getModelName());
+						boolean replaced = current != null && current != piper;
+						if (!replaced && piper.countAlive() == 0) triggerOnPiperExit(piper);
+					});
 				}
 			}
 		);
@@ -359,6 +441,13 @@ public class TextToSpeech {
 		pipers.put(modelLocal.getModelName(), piper);
 
 		triggerOnPiperStart(piper);
+	}
+
+	@CheckForNull
+	private Float piperLengthScale(ModelRepository.ModelLocal modelLocal) {
+		ModelRepository.ModelURL modelURL = modelRepository.findModelURLFromModelName(modelLocal.getModelName());
+		Float fixedDurationRatio = modelURL == null ? null : modelURL.getFixedDurationRatio();
+		return SpeechSpeed.piperLengthScale(gson, fixedDurationRatio, modelLocal.getOnnxMetadata(), config.piperSpeed());
 	}
 
 	public void stopPiperForModel(ModelRepository.ModelLocal modelLocal)
@@ -458,7 +547,9 @@ public class TextToSpeech {
 
 		if (elevenLabsEngine == null) {
 			ElevenLabsCache cache = new ElevenLabsCache(elevenLabsCacheDirectory, config);
-			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, dialogGen::get);
+			elevenLabsErrorNotice.reset();
+			elevenLabsEngine = new ElevenLabsEngine(httpClient, gson, config, cache, playbackGate, this::currentGeneration,
+				elevenLabsErrorNotice);
 			triggerOnElevenLabsStart();
 		}
 		elevenLabsVoiceRepository.refresh();
@@ -474,6 +565,7 @@ public class TextToSpeech {
 	}
 
 	public void reloadElevenLabs() {
+		elevenLabsErrorNotice.reset();
 		if (elevenLabsVoiceRepository.hasApiKey()) {
 			startElevenLabs();
 		}
@@ -484,6 +576,7 @@ public class TextToSpeech {
 	}
 
 	public void refreshElevenLabsVoices() {
+		elevenLabsErrorNotice.reset();
 		elevenLabsVoiceRepository.refresh();
 	}
 

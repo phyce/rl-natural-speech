@@ -17,9 +17,11 @@ import net.runelite.client.plugins.Plugin;
 @Slf4j
 public class AudioPlayer {
 	private final AudioFormat format;
+	private final PlaybackGate playbackGate;
 	private final ConcurrentHashMap<String, SourceDataLine> activeLines = new ConcurrentHashMap<>();
 
-	public AudioPlayer() {
+	public AudioPlayer(PlaybackGate playbackGate) {
+		this.playbackGate = playbackGate;
 		format = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED,
 			22050.0F, // Sample Rate
 			16, // Sample Size in Bits
@@ -33,7 +35,7 @@ public class AudioPlayer {
 
 		if (line.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
 			FloatControl volumeControl = (FloatControl) line.getControl(FloatControl.Type.MASTER_GAIN);
-			volumeControl.setValue(volume);
+			volumeControl.setValue(Math.max(volumeControl.getMinimum(), Math.min(volumeControl.getMaximum(), volume)));
 		}
 	}
 
@@ -75,10 +77,25 @@ public class AudioPlayer {
 	}
 
 	public void playClip(byte[] audioData, float volume) {
-		playClip(audioData, volume, null);
+		playClip(audioData, volume, null, false);
 	}
 
-	public void playClip(byte[] audioData, float volume, String queueName) {
+	public void playClip(byte[] audioData, float volume, String queueName, boolean narration) {
+		if (narration) playbackGate.narrationStarted();
+		try {
+			play(audioData, volume, queueName, narration);
+		} finally {
+			if (narration) playbackGate.narrationFinished(queueName);
+		}
+	}
+
+	private float applyVolume(SourceDataLine line, float volume, boolean narration, float appliedVolume) {
+		float targetVolume = narration ? volume : playbackGate.otherVoiceVolume(volume);
+		if (targetVolume != appliedVolume) setVolume(line, targetVolume);
+		return targetVolume;
+	}
+
+	private void play(byte[] audioData, float volume, String queueName, boolean narration) {
 		AudioInputStream audioInputStream = null;
 		SourceDataLine line = null;
 
@@ -101,13 +118,14 @@ public class AudioPlayer {
 				}
 			}
 
-			setVolume(line, volume);
+			float appliedVolume = applyVolume(line, volume, narration, Float.NaN);
 
 			byte[] buffer = new byte[1024];
 			int bytesRead;
 
 			while ((bytesRead = audioInputStream.read(buffer)) != -1) {
 				if (!line.isOpen()) break;
+				appliedVolume = applyVolume(line, volume, narration, appliedVolume);
 				try {
 					line.write(buffer, 0, bytesRead);
 				} catch (IllegalArgumentException | IllegalStateException e) {

@@ -8,9 +8,25 @@ Choose from over 1000 different voices for your character.
 You can use the Included voice explorer to preview a voice:<br/>
 ![](https://narration.studio/storage/runelite/features/voice-explorer.png)
 
+### Narrator
+
+Set a `Narrator voice` that will read books, game and examine messages. Without a narrator voice, message boxes are read by your `Personal voice ID`, or `System message voice`.
+
+You can focus on narrator voice by using the `Other voices volume` setting to adjust everyone elses volume while narrator is speaking, or `Mute other voices`.
+
+### Audiobook mode
+
+Most readable items can now be listened to, and will be stored in your library so they can be replayed at any time.
+
+Open books, letters, notes, scrolls, and more and listen to them via the plugin's voices. You can enable by ticking the `Show audiobook buttons` checkbox. This will enable playback controls, and store your collection in the natural speech panel to replay at any time.
+
 ### Vast Customization
 
 Explore the many customization options to fine-tune your TTS experience.
+
+### Speech speed
+
+Customize text to speech engine speeds using `Piper speed` and `ElevenLabs speed` values.
 
 ### Party options
 
@@ -43,6 +59,21 @@ Intergrated with [Spam Filter](https://runelite.net/plugin-hub/show/spamfilter) 
 
 ---
 # Changelog
+
+## 1.5.0
+- Added option to use a narrator
+- Added audiobook mode to listen to books
+- Added library to allow to re-listen books you have opened
+- Added ability to set custom voices for clan chats and friends chats
+- Added ability to customize speech speed for Piper and ElevenLabs
+- Added ability to toggle sidebar panel button visibility
+- Added ability to mute game messages in mastering mixology
+- Elevenlabs errors now show in the panel under status
+- Increased the cooldown time for in-game duplicate messages
+- Fixed issue where the same player might end up having different voices in different chat channels
+- Fixed issue with moderator chat not being handled properly
+- Below level mute only mutes characters in the world
+- Other various improvements, changes, and fixes
 
 ## 1.4.0
 - Added right-click submenu options to assign random male & female voices

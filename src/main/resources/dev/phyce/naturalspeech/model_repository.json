@@ -5,7 +5,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/libritts/libritts.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/libritts/libritts.metadata.json",
     "description": "North American Accents. 904 voices.",
-    "memorySize": "size: 137MB"
+    "memorySize": "size: 137MB",
+    "fixedDurationRatio": 0.50
   },
   {
     "modelName": "vctk",
@@ -13,7 +14,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/vctk/vctk.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/vctk/vctk.metadata.json",
     "description": "Various English accents from Great Britain. 108 voices.",
-    "memorySize": "size: 77MB"
+    "memorySize": "size: 77MB",
+    "fixedDurationRatio": 0.42
   },
   {
     "modelName": "vivos",
@@ -21,7 +23,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/vivos/vivos.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/vivos/vivos.metadata.json",
     "description": "Vietnamese. 64 voices.",
-    "memorySize": "size: 27MB"
+    "memorySize": "size: 27MB",
+    "fixedDurationRatio": 0.91
   },
   {
     "modelName": "thorstenemo",
@@ -29,7 +32,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/thorstenemo/thorstenemo.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/thorstenemo/thorstenemo.metadata.json",
     "description": "Thorsten Muller (German Emotional). 8 different emotions.",
-    "memorySize": "size: 76MB"
+    "memorySize": "size: 76MB",
+    "fixedDurationRatio": 0.34
   },
   {
     "modelName": "sharvard",
@@ -37,7 +41,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/sharvard/sharvard.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/sharvard/sharvard.metadata.json",
     "description": "Spanish. 2 voices.",
-    "memorySize": "size: 76MB"
+    "memorySize": "size: 76MB",
+    "fixedDurationRatio": 0.41
   },
   {
     "modelName": "ruirina",
@@ -45,7 +50,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/ruirina/ruirina.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/ruirina/ruirina.metadata.json",
     "description": "Russian. Female voice.",
-    "memorySize": "size: 76MB"
+    "memorySize": "size: 76MB",
+    "fixedDurationRatio": 0.30
   },
   {
     "modelName": "rudmitri",
@@ -53,7 +59,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/rudimitri/rudmitri.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/rudimitri/rudmitri.metadata.json",
     "description": "Russian. Male voice.",
-    "memorySize": "size: 76MB"
+    "memorySize": "size: 76MB",
+    "fixedDurationRatio": 0.64
   },
   {
     "modelName": "itriccardo",
@@ -61,7 +68,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/itriccardo/itriccardo.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/itriccardo/itriccardo.metadata.json",
     "description": "Italian. Male voice.",
-    "memorySize": "size: 28MB"
+    "memorySize": "size: 28MB",
+    "fixedDurationRatio": 0.77
   },
   {
     "modelName": "demls",
@@ -69,7 +77,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/demls/demls.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/demls/demls.metadata.json",
     "description": "German. 236 voices.",
-    "memorySize": "size: 77MB"
+    "memorySize": "size: 77MB",
+    "fixedDurationRatio": 0.27
   },
   {
     "modelName": "frmls",
@@ -77,7 +86,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/frmls/frmls.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/frmls/frmls.metadata.json",
     "description": "French. 125 Voices.",
-    "memorySize": "size: 76MB"
+    "memorySize": "size: 76MB",
+    "fixedDurationRatio": 0.25
   },
   {
     "modelName": "nlmls",
@@ -85,7 +95,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/nlmls/nlmls.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/nlmls/nlmls.metadata.json",
     "description": "Dutch. 52 Voices.",
-    "memorySize": "size: 76MB"
+    "memorySize": "size: 76MB",
+    "fixedDurationRatio": 0.31
   },
   {
     "modelName": "czjirka",
@@ -93,7 +104,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/czjirka/czjirka.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/czjirka/czjirka.metadata.json",
     "description": "Czech. Male Voice.",
-    "memorySize": "size: 62MB"
+    "memorySize": "size: 62MB",
+    "fixedDurationRatio": 0.24
   },
   {
     "modelName": "cygogleddol",
@@ -101,7 +113,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/cygogleddol/cygogleddol.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/cygogleddol/cygogleddol.metadata.json",
     "description": "Welsh. Male Voice.",
-    "memorySize": "size: 62MB"
+    "memorySize": "size: 62MB",
+    "fixedDurationRatio": 0.34
   },
   {
     "modelName": "fiharri",
@@ -109,7 +122,8 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/fiharri/fiharri.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/fiharri/fiharri.metadata.json",
     "description": "Finnish. Male Voice.",
-    "memorySize": "size: 62MB"
+    "memorySize": "size: 62MB",
+    "fixedDurationRatio": 0.25
   },
   {
     "modelName": "dktalesyntese",
@@ -117,6 +131,7 @@
     "onnxMetadataURL": "https://github.com/phyce/PiperModels/releases/download/dktalesyntese/dktalesyntese.onnx.json",
     "metadataURL": "https://github.com/phyce/PiperModels/releases/download/dktalesyntese/dktalesyntese.metadata.json",
     "description": "Danish. Male Voice.",
-    "memorySize": "size: 62MB"
+    "memorySize": "size: 62MB",
+    "fixedDurationRatio": 0.34
   }
 ]

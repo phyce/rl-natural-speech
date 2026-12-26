@@ -6,9 +6,7 @@ import net.runelite.api.coords.WorldPoint;
 @Getter
 public enum Locations {
 	GRAND_EXCHANGE(new WorldPoint(3148, 3506, 0), new WorldPoint(3181, 3473, 0)),
-	// You can add more locations here in a similar manner
-
-	; // Don't forget this semicolon if you're adding more entries
+	MASTERING_MIXOLOGY(new WorldPoint(1344, 9343, 0), new WorldPoint(1407, 9280, 0));
 
 	private final WorldPoint start;
 	private final WorldPoint end;
@@ -34,5 +32,9 @@ public enum Locations {
 
 	public static boolean inGrandExchange(WorldPoint position) {
 		return Locations.GRAND_EXCHANGE.isWorldPointInside2D(position);
+	}
+
+	public static boolean inMasteringMixology(WorldPoint position) {
+		return Locations.MASTERING_MIXOLOGY.isWorldPointInside2D(position);
 	}
 }

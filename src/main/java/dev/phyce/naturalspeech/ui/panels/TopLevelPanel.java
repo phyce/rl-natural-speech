@@ -25,6 +25,8 @@ public class TopLevelPanel extends PluginPanel {
 	private final VoiceExplorerPanel voiceExplorerPanel;
 	@Getter
 	private final CharacterVoicesPanel characterVoicesPanel;
+	@Getter
+	private final LibraryPanel libraryPanel;
 	//	@Getter
 	//	private final EditorPanel editorPanel;
 
@@ -36,7 +38,8 @@ public class TopLevelPanel extends PluginPanel {
 	TopLevelPanel(
 		MainSettingsPanel mainSettingsPanel,
 		VoiceExplorerPanel voiceExplorerPanel,
-		CharacterVoicesPanel characterVoicesPanel
+		CharacterVoicesPanel characterVoicesPanel,
+		LibraryPanel libraryPanel
 		//			EditorPanel editorPanel
 	) {
 		super(false);
@@ -44,6 +47,7 @@ public class TopLevelPanel extends PluginPanel {
 		this.mainSettingsPanel = mainSettingsPanel;
 		this.voiceExplorerPanel = voiceExplorerPanel;
 		this.characterVoicesPanel = characterVoicesPanel;
+		this.libraryPanel = libraryPanel;
 		//		this.editorPanel = editorPanel;
 
 		tabGroup = new MaterialTabGroup();
@@ -67,6 +71,8 @@ public class TopLevelPanel extends PluginPanel {
 		addTab(voiceExplorerPanel, "voice_hub_icon.png", "Voice Explorer");
 
 		addTab(characterVoicesPanel, "profile_icon.png", "Set Voices");
+
+		addTab(libraryPanel, "library_icon.png", "Library");
 
 		// Editor Panel Tab
 		//		addTab(editorPanel, "plugin_hub_icon.png", "Editor");
@@ -130,6 +136,7 @@ public class TopLevelPanel extends PluginPanel {
 		this.mainSettingsPanel.shutdown();
 		this.voiceExplorerPanel.shutdown();
 		this.characterVoicesPanel.shutdown();
+		this.libraryPanel.shutdown();
 	}
 
 	@Override
