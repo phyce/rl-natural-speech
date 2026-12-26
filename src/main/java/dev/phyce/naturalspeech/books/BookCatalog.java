@@ -42,11 +42,13 @@ public class BookCatalog {
 	private static final String CATALOG_FILE = "book_catalog.json";
 	private static final Duration REFRESH_AFTER = Duration.ofDays(1);
 	private static final Pattern SENTENCE_END = Pattern.compile("[.!?\\n]+");
+	private static final Pattern TITLE_SUFFIX = Pattern.compile("\\s*\\([^)]*\\)$");
 	private static final int MINIMUM_PROBE_CHARACTERS = 24;
 	private static final int MINIMUM_SENTENCE_CHARACTERS = 4;
 	private static final int MAXIMUM_PROBES = 5;
 	private static final int PROBE_CHARACTERS = 40;
 	private static final double MINIMUM_REPLACED_SHARE = 0.4;
+	private static final double WHOLE_TEXT_SHARE = 0.9;
 	private static final String PLAYER_NAME = "[player name]";
 
 	private final OkHttpClient httpClient;
@@ -77,7 +79,7 @@ public class BookCatalog {
 	}
 
 	@CheckForNull
-	public CatalogMatch find(String shownText) {
+	public CatalogMatch find(String shownText, Collection<String> openedNames) {
 		List<String> probes = sentencesOf(shownText, MINIMUM_PROBE_CHARACTERS);
 		String shown = normalize(shownText);
 		if (probes.isEmpty() && shown.length() >= MINIMUM_PROBE_CHARACTERS) probes.add(shown);
@@ -101,6 +103,7 @@ public class BookCatalog {
 		List<String> sentences = sentencesOf(shownText, MINIMUM_SENTENCE_CHARACTERS);
 		CatalogBook best = Collections.max(candidates, Comparator
 			.comparingInt((CatalogBook book) -> book.countContained(sentences))
+			.thenComparing(book -> book.isNamedAnyOf(openedNames))
 			.thenComparingInt(book -> -book.getNormalizedText().length()));
 		return CatalogMatch.of(best, shownText);
 	}
@@ -115,6 +118,9 @@ public class BookCatalog {
 		String savedText = normalize(String.join("\n", savedPages));
 		List<CatalogBook> currentBooks = books;
 		if (currentBooks.stream().anyMatch(book -> book.getNormalizedText().equals(savedText))) return List.of();
+
+		List<CatalogMatch> corrected = findCorrected(savedTitle, savedPages);
+		if (!corrected.isEmpty()) return corrected;
 
 		List<CatalogBook> containedBooks = currentBooks.stream()
 			.filter(book -> !book.getNormalizedText().isEmpty() && savedText.contains(book.getNormalizedText()))
@@ -132,7 +138,7 @@ public class BookCatalog {
 			replacedLength += bookText.length();
 			replacements.add(book);
 		}
-		if (replacedLength < savedText.length() * MINIMUM_REPLACED_SHARE) return findCorrected(savedTitle, savedPages);
+		if (replacedLength < savedText.length() * MINIMUM_REPLACED_SHARE) return List.of();
 
 		return replacements.stream()
 			.sorted(Comparator.comparingInt(book -> savedText.indexOf(book.getNormalizedText())))
@@ -141,7 +147,7 @@ public class BookCatalog {
 	}
 
 	private List<CatalogMatch> findCorrected(String savedTitle, Collection<String> savedPages) {
-		CatalogMatch match = find(String.join("\n", savedPages));
+		CatalogMatch match = find(String.join("\n", savedPages), List.of(savedTitle));
 		boolean corrected = match != null && match.getTitle().equals(savedTitle)
 			&& !match.isDifferentPerPlayer() && !match.getBook().hasPlayerName();
 		return corrected ? List.of(match) : List.of();
@@ -272,6 +278,14 @@ public class BookCatalog {
 			return book.isDifferentPerPlayer();
 		}
 
+		public boolean isNamedAnyOf(Collection<String> names) {
+			return book.isNamedAnyOf(names);
+		}
+
+		public boolean isWholeText(String shownText) {
+			return normalize(shownText).length() >= book.getNormalizedText().length() * WHOLE_TEXT_SHARE;
+		}
+
 		public TreeMap<Integer, String> getPages() {
 			return book.numberedPages();
 		}
@@ -301,6 +315,11 @@ public class BookCatalog {
 		CatalogBook withPlayerName(String playerName) {
 			List<String> namedPages = pages.stream().map(page -> page.replace(PLAYER_NAME, playerName)).collect(Collectors.toList());
 			return namedPages.equals(pages) ? this : of(title, kind, differentPerPlayer, namedPages);
+		}
+
+		boolean isNamedAnyOf(Collection<String> names) {
+			String bookName = normalize(TITLE_SUFFIX.matcher(title).replaceFirst(""));
+			return names.stream().map(BookCatalog::normalize).anyMatch(bookName::equals);
 		}
 
 		boolean hasPlayerName() {

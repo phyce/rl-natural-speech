@@ -14,6 +14,7 @@ import dev.phyce.naturalspeech.tts.VoiceManager;
 import dev.phyce.naturalspeech.utils.TextUtil;
 import java.awt.Rectangle;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -51,7 +52,6 @@ public class BookReader {
 	private static final int TITLE_WORDS = 6;
 	private static final int CLICKED_NAME_TICKS = 50;
 	private static final int ELEVENLABS_PIECE_CHARACTERS = 300;
-	private static final double WHOLE_TEXT_SHARE = 0.9;
 	private static final Set<String> READ_OPTIONS = Set.of("Read", "Look-at", "Look", "Study", "Inspect");
 
 	private static final Map<Integer, ReadableInterface> READABLE_INTERFACES = readableInterfaces(
@@ -494,10 +494,10 @@ public class BookReader {
 		if (!shownText.equals(searchedText)) {
 			searchedText = shownText;
 			if (shownMatch == null) {
-				shownMatch = findInCatalog(shownText);
+				shownMatch = findInCatalog(readable, shownText);
 				if (isShownFromCatalog()) showCatalogBook(shownMatch);
 			}
-			if (isShownFromCatalog()) singlePageShown = showsWholeText(readable, shownText);
+			if (isShownFromCatalog()) singlePageShown = readable.getPageComponents().isEmpty() && shownMatch.isWholeText(shownText);
 		}
 		if (isShownFromCatalog()) return;
 
@@ -530,8 +530,11 @@ public class BookReader {
 	}
 
 	@CheckForNull
-	private BookCatalog.CatalogMatch findInCatalog(String shownText) {
-		BookCatalog.CatalogMatch match = catalog.find(shownText);
+	private BookCatalog.CatalogMatch findInCatalog(ReadableInterface readable, String shownText) {
+		List<String> openedNames = openedNames(readable);
+		BookCatalog.CatalogMatch match = catalog.find(shownText, openedNames);
+		if (match != null && readable.isSheet() && !match.isNamedAnyOf(openedNames) && !match.isWholeText(shownText)) return null;
+
 		Player player = client.getLocalPlayer();
 		if (match == null || player == null || player.getName() == null) return match;
 
@@ -552,13 +555,6 @@ public class BookReader {
 			autoReadStarted = true;
 			play(title, match.getFirstPage());
 		}
-	}
-
-	private boolean showsWholeText(ReadableInterface readable, String shownText) {
-		if (!readable.getPageComponents().isEmpty()) return false;
-
-		String wholeText = String.join("\n", library.getPages(shownTitle).values());
-		return BookCatalog.normalize(shownText).length() >= BookCatalog.normalize(wholeText).length() * WHOLE_TEXT_SHARE;
 	}
 
 	private Map<Integer, String> readPages(ReadableInterface readable) {
@@ -653,16 +649,17 @@ public class BookReader {
 	}
 
 	private String titleOf(ReadableInterface readable, Map<Integer, String> pages) {
-		if (readable.getTitle() != NONE) {
-			Widget titleWidget = client.getWidget(readable.getTitle());
-			if (titleWidget != null && titleWidget.getText() != null) {
-				String title = cleanText(titleWidget.getText());
-				if (!title.isEmpty()) return title;
-			}
-		}
-		if (openClickedName != null) return openClickedName;
+		List<String> names = openedNames(readable);
+		return names.isEmpty() ? firstWords(pages.values().iterator().next()) : names.get(0);
+	}
 
-		return firstWords(pages.values().iterator().next());
+	private List<String> openedNames(ReadableInterface readable) {
+		List<String> names = new ArrayList<>();
+		Widget titleWidget = readable.getTitle() == NONE ? null : client.getWidget(readable.getTitle());
+		if (titleWidget != null && titleWidget.getText() != null) names.add(cleanText(titleWidget.getText()));
+		if (openClickedName != null) names.add(openClickedName);
+		names.removeIf(String::isEmpty);
+		return names;
 	}
 
 	private int pageNumber(int numberComponent, int fallbackNumber) {

@@ -173,7 +173,7 @@ public class BookLibrary {
 			for (Map.Entry<String, TreeMap<Integer, String>> book : books.entrySet()) {
 				if (kinds.containsKey(book.getKey())) continue;
 
-				BookCatalog.CatalogMatch match = catalog.find(String.join("\n", book.getValue().values()));
+				BookCatalog.CatalogMatch match = catalog.find(String.join("\n", book.getValue().values()), List.of(book.getKey()));
 				if (match == null) continue;
 
 				kinds.put(book.getKey(), match.getKind());
