@@ -12,7 +12,7 @@ You can use the Included voice explorer to preview a voice:<br/>
 
 Set a `Narrator voice` that will read books, game and examine messages. Without a narrator voice, message boxes are read by your `Personal voice ID`, or `System message voice`.
 
-You can focus on narrator voice by using the `Other voices volume` setting to adjust everyone elses volume while narrator is speaking, or `Mute other voices`.
+You can focus on narrator voice by using the `Other voices volume` setting to adjust everyone else's volume while narrator is speaking, or `Mute other voices`.
 
 ### Audiobook mode
 
