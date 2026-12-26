@@ -40,7 +40,7 @@ public class ReadingControls extends Overlay implements MouseListener {
 	private static final int MARGIN = 3;
 
 	private enum Control {
-		READ("Read aloud"),
+		READ("Play audiobook"),
 		STOP("Stop reading"),
 		NEXT_PAGE("Next page"),
 		PLAY_PAGE("Play this page");

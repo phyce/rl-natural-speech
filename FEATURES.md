@@ -14,9 +14,11 @@ Set a `Narrator voice` that will read books, game messages related to your inter
 
 While the narrator talks, other voices can be made quieter with the `Other voices volume` setting, or go silent with `Mute other voices`.
 
-### Books and Library
+### Audiobook mode
 
-Open a book, letter, note or scroll in the game and press `Read aloud` to hear it in the narrator voice, or `Play this page` to start from the page you are on. Turn on `Auto read books on open` to start reading as soon as you open one. Your books are stored in your `Library` collection, where you can replay them whenever you want. The buttons can be hidden with `Show Read aloud button`, and `Save books to Library` can be turned off.
+Most readable items can now be listened to, and will be stored in your library so they can be replayed at any time.
+
+Open a book, letter, note or scroll in the game and press `Play audiobook` to hear it in the narrator voice, or `Play this page` to start from the page you are on. Turn on `Auto read books on open` to start reading as soon as you open one. Your books are stored in your `Library` collection, where you can replay them whenever you want. The buttons can be hidden with `Show audiobook buttons`, and `Save books to Library` can be turned off.
 
 ### Vast Customization
 
@@ -24,7 +26,7 @@ Explore the many customization options to fine-tune your TTS experience.
 
 ### Speech speed
 
-Make Piper voices talk faster or slower with `Piper speed`, from 25% to 200%, and ElevenLabs voices with `ElevenLabs speed`, from 70% to 120%.
+Customize speech speed using `Piper speed` and `ElevenLabs speed`.
 
 ### Party options
 
@@ -60,10 +62,10 @@ Intergrated with [Spam Filter](https://runelite.net/plugin-hub/show/spamfilter) 
 
 ## 1.5.0
 - Added option to use a narrator
-- Added ability to listen to books
+- Added audiobook mode to listen to books
 - Added library to allow to re-listen books you have opened
 - Added ability to set custom voices for clan chats and friends chats
-- Added ability to customize speech speed, separately for Piper and ElevenLabs
+- Added ability to customize speech speed for Piper and ElevenLabs
 - Added ability to toggle sidebar panel button visibility
 - Added ability to mute game messages in mastering mixology
 - Elevenlabs errors now show in the panel under status

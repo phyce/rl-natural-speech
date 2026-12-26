@@ -261,7 +261,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=14,
 		keyName=ConfigKeys.PIPER_SPEED,
 		name="Piper speed",
-		description="How fast Piper voices talk, from 25% to 200%",
+		description="How fast Piper voices talk",
 		section=generalSettingsSection
 	)
 	@Units(Units.PERCENT)
@@ -274,7 +274,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=15,
 		keyName=ConfigKeys.ELEVENLABS_SPEED,
 		name="ElevenLabs speed",
-		description="How fast ElevenLabs voices talk, from 70% to 120%",
+		description="How fast ElevenLabs voices talk",
 		section=generalSettingsSection
 	)
 	@Units(Units.PERCENT)
@@ -318,7 +318,7 @@ public interface NaturalSpeechConfig extends Config {
 		position=1,
 		keyName=ConfigKeys.READ_BOOKS_ALOUD,
 		name="Auto read books on open",
-		description="Start reading a book, letter or note aloud when you open it",
+		description="Play the audiobook when you open a book, letter or note",
 		section=narratorSection
 	)
 	default boolean readBooksAloud() {
@@ -328,8 +328,8 @@ public interface NaturalSpeechConfig extends Config {
 	@ConfigItem(
 		position=2,
 		keyName=ConfigKeys.SHOW_READING_BUTTONS,
-		name="Show Read aloud button",
-		description="Show the reading buttons on an open book, letter or note",
+		name="Show audiobook buttons",
+		description="Show the audiobook buttons on an open book, letter or note",
 		section=narratorSection
 	)
 	default boolean showReadingButtons() {
