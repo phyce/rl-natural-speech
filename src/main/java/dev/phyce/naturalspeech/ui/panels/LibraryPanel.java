@@ -9,6 +9,7 @@ import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.text.DecimalFormat;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -23,16 +24,22 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
 public class LibraryPanel extends PluginPanel {
+	private static final double BYTES_PER_MEGABYTE = 1024 * 1024;
+	private static final double MEGABYTES_PER_GIGABYTE = 1024;
 
 	private final BookLibrary library;
+	private final LibraryAudio libraryAudio;
 	private final BookReader bookReader;
 	private final ClientThread clientThread;
+	private final JButton clearCacheButton = new JButton();
 	private final JPanel rows = new JPanel(new DynamicGridLayout(0, 1, 0, 6));
 	private final Runnable refreshListener = () -> SwingUtilities.invokeLater(this::refresh);
+	private final Runnable cacheSizeListener = () -> SwingUtilities.invokeLater(this::showCacheSize);
 
 	@Inject
 	public LibraryPanel(BookLibrary library, LibraryAudio libraryAudio, BookReader bookReader, ClientThread clientThread) {
 		this.library = library;
+		this.libraryAudio = libraryAudio;
 		this.bookReader = bookReader;
 		this.clientThread = clientThread;
 
@@ -42,7 +49,6 @@ public class LibraryPanel extends PluginPanel {
 		add(titleLabel);
 		add(hintLabel("Books, letters and notes you open in the game are kept here, with every page you turned to."));
 
-		JButton clearCacheButton = new JButton("Clear cache");
 		clearCacheButton.setToolTipText("Delete the saved audio of every book");
 		clearCacheButton.addActionListener(event -> {
 			if (confirm("Delete the saved audio of every book?", "Clear cache")) libraryAudio.clear();
@@ -54,12 +60,26 @@ public class LibraryPanel extends PluginPanel {
 
 		library.addListener(refreshListener);
 		bookReader.addListener(refreshListener);
+		libraryAudio.addListener(cacheSizeListener);
 		refresh();
+		showCacheSize();
 	}
 
 	public void shutdown() {
 		library.removeListener(refreshListener);
 		bookReader.removeListener(refreshListener);
+		libraryAudio.removeListener(cacheSizeListener);
+	}
+
+	private void showCacheSize() {
+		clearCacheButton.setText("Clear cache (" + readableSize(libraryAudio.getSavedBytes()) + ")");
+	}
+
+	private static String readableSize(long bytes) {
+		double megabytes = bytes / BYTES_PER_MEGABYTE;
+		DecimalFormat oneDecimal = new DecimalFormat("0.#");
+		if (megabytes < MEGABYTES_PER_GIGABYTE) return oneDecimal.format(megabytes) + " MB";
+		return oneDecimal.format(megabytes / MEGABYTES_PER_GIGABYTE) + " GB";
 	}
 
 	private void refresh() {
