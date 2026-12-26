@@ -10,15 +10,15 @@ You can use the Included voice explorer to preview a voice:<br/>
 
 ### Narrator
 
-Set a `Narrator voice` that will read books, game messages related to your interactions, and examine messages. Without a narrator voice, message boxes are read by your `Personal voice ID`, or `System message voice`.
+Set a `Narrator voice` that will read books, game and examine messages. Without a narrator voice, message boxes are read by your `Personal voice ID`, or `System message voice`.
 
-While the narrator talks, other voices can be made quieter with the `Other voices volume` setting, or go silent with `Mute other voices`.
+You can focus on narrator voice by using the `Other voices volume` setting to adjust everyone elses volume while narrator is speaking, or `Mute other voices`.
 
 ### Audiobook mode
 
 Most readable items can now be listened to, and will be stored in your library so they can be replayed at any time.
 
-Open a book, letter, note or scroll in the game and press `Play audiobook` to hear it in the narrator voice, or `Play this page` to start from the page you are on. Turn on `Auto read books on open` to start reading as soon as you open one. Your books are stored in your `Library` collection, where you can replay them whenever you want. The buttons can be hidden with `Show audiobook buttons`, and `Save books to Library` can be turned off.
+Open books, letters, notes, scrolls, and more and listen to them via the plugin's voices. You can enable by ticking the `Show audiobook buttons` checkbox. This will enable playback controls, and store your collection in the natural speech panel to replay at any time.
 
 ### Vast Customization
 
@@ -26,7 +26,7 @@ Explore the many customization options to fine-tune your TTS experience.
 
 ### Speech speed
 
-Customize speech speed using `Piper speed` and `ElevenLabs speed`.
+Customize text to speech engine speeds using `Piper speed` and `ElevenLabs speed` values.
 
 ### Party options
 
