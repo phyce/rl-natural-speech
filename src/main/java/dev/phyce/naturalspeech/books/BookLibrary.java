@@ -75,10 +75,10 @@ public class BookLibrary {
 		return books.containsKey(title) || config.saveBooksToLibrary();
 	}
 
-	public void addPages(String title, Map<Integer, String> pages) {
+	public void addPages(String title, @CheckForNull ReadableKind kind, Map<Integer, String> pages) {
 		synchronized (this) {
 			if (!keepsBook(title)) {
-				unsavedBooks.computeIfAbsent(title, newTitle -> new TreeMap<>()).putAll(pages);
+				putPages(unsavedBooks.computeIfAbsent(title, newTitle -> new TreeMap<>()), pages);
 				return;
 			}
 
@@ -86,10 +86,9 @@ public class BookLibrary {
 			boolean changed = book == null;
 			if (book == null) book = unsavedBooks.remove(title);
 			if (book == null) book = new TreeMap<>();
-			for (Map.Entry<Integer, String> page : pages.entrySet()) {
-				if (!page.getValue().equals(book.put(page.getKey(), page.getValue()))) changed = true;
-			}
+			if (putPages(book, pages)) changed = true;
 			books.put(title, book);
+			if (kind != null && kind != kinds.put(title, kind)) changed = true;
 			if (!changed) return;
 
 			save();
@@ -114,6 +113,20 @@ public class BookLibrary {
 			save();
 		}
 		notifyListeners();
+	}
+
+	private static boolean putPages(TreeMap<Integer, String> book, Map<Integer, String> pages) {
+		boolean changed = false;
+		for (Map.Entry<Integer, String> page : pages.entrySet()) {
+			String text = page.getValue();
+			String previousText = book.put(page.getKey(), text);
+			if (text.equals(previousText)) continue;
+
+			changed = true;
+			boolean stillLoading = previousText == null || previousText.startsWith(text) || text.startsWith(previousText);
+			if (!stillLoading) book.tailMap(page.getKey(), false).clear();
+		}
+		return changed;
 	}
 
 	public void findMissingKinds(BookCatalog catalog) {

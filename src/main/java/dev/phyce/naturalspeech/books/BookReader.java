@@ -28,6 +28,7 @@ import javax.annotation.CheckForNull;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.api.Player;
 import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
@@ -139,7 +140,8 @@ public class BookReader {
 	private String sheetText;
 	private int sheetPage = NONE;
 	private boolean autoReadStarted;
-	private boolean shownFromCatalog;
+	@CheckForNull
+	private BookCatalog.CatalogMatch shownMatch;
 	private boolean singlePageShown;
 	@CheckForNull
 	private String searchedText;
@@ -255,9 +257,10 @@ public class BookReader {
 		ReadableInterface readable = openReadable;
 		if (title == null || readable == null || shownPages.isEmpty()) return true;
 
-		if (!shownFromCatalog) return play(title, shownPageNumber(readable));
+		BookCatalog.CatalogMatch match = shownMatch;
+		if (match == null || match.isDifferentPerPlayer()) return play(title, shownPageNumber(readable));
 
-		BookCatalog.CatalogPosition position = catalog.positionOf(title, visibleText(readable));
+		BookCatalog.CatalogPosition position = match.positionOf(visibleText(readable));
 		if (position == null) return playFromStart(title);
 		if (!play(title, position.getPage())) return false;
 
@@ -314,7 +317,7 @@ public class BookReader {
 		sheetText = null;
 		sheetPage = NONE;
 		autoReadStarted = false;
-		shownFromCatalog = false;
+		shownMatch = null;
 		singlePageShown = false;
 		searchedText = null;
 		finishedTitle = null;
@@ -490,15 +493,16 @@ public class BookReader {
 		String shownText = String.join("\n", pages.values());
 		if (!shownText.equals(searchedText)) {
 			searchedText = shownText;
-			if (!shownFromCatalog) {
-				BookCatalog.CatalogMatch match = catalog.find(shownText);
-				if (match != null) showCatalogBook(match);
+			if (shownMatch == null) {
+				shownMatch = findInCatalog(shownText);
+				if (isShownFromCatalog()) showCatalogBook(shownMatch);
 			}
-			if (shownFromCatalog) singlePageShown = showsWholeText(readable, shownText);
+			if (isShownFromCatalog()) singlePageShown = showsWholeText(readable, shownText);
 		}
-		if (shownFromCatalog) return;
+		if (isShownFromCatalog()) return;
 
-		String title = shownTitle != null ? shownTitle : titleOf(readable, pages);
+		BookCatalog.CatalogMatch match = shownMatch;
+		String title = shownTitle != null ? shownTitle : match != null ? match.getTitle() : titleOf(readable, pages);
 		if (title.isEmpty()) return;
 
 		if (readable.isSheet()) pages = numberSheetPage(title, pages.get(1));
@@ -506,7 +510,7 @@ public class BookReader {
 
 		shownTitle = title;
 		shownPages = pages;
-		library.addPages(title, pages);
+		library.addPages(title, match == null ? null : match.getKind(), pages);
 		singlePageShown = library.getPages(title).size() == 1;
 
 		if (title.equals(readingTitle)) {
@@ -521,10 +525,22 @@ public class BookReader {
 		}
 	}
 
+	private boolean isShownFromCatalog() {
+		return shownMatch != null && !shownMatch.isDifferentPerPlayer();
+	}
+
+	@CheckForNull
+	private BookCatalog.CatalogMatch findInCatalog(String shownText) {
+		BookCatalog.CatalogMatch match = catalog.find(shownText);
+		Player player = client.getLocalPlayer();
+		if (match == null || player == null || player.getName() == null) return match;
+
+		return match.withPlayerName(player.getName().replace('\u00A0', ' '));
+	}
+
 	private void showCatalogBook(BookCatalog.CatalogMatch match) {
 		String title = match.getTitle();
 		boolean readingEarlierPages = shownTitle != null && shownTitle.equals(readingTitle);
-		shownFromCatalog = true;
 		shownTitle = title;
 		shownPages = new TreeMap<>(match.getPages().tailMap(match.getFirstPage()));
 		library.setPages(title, match.getKind(), match.getPages());
@@ -587,20 +603,19 @@ public class BookReader {
 	private Map<Integer, String> numberSheetPage(String title, String text) {
 		if (text.equals(sheetText)) return shownPages;
 
-		int number = NONE;
+		sheetPage = sheetText == null ? 1 : nextSheetPage(title, text);
+		sheetText = text;
+		return Map.of(sheetPage, text);
+	}
+
+	private int nextSheetPage(String title, String text) {
 		TreeMap<Integer, String> stored = library.getPages(title);
 		for (Map.Entry<Integer, String> page : stored.entrySet()) {
-			if (page.getValue().equals(text)) number = page.getKey();
+			if (page.getValue().equals(text)) return page.getKey();
 		}
-		if (number == NONE) {
-			String previous = sheetText;
-			if (previous != null && text.startsWith(previous)) number = sheetPage;
-			else number = stored.isEmpty() ? 1 : stored.lastKey() + 1;
-		}
+		if (text.startsWith(sheetText)) return sheetPage;
 
-		sheetText = text;
-		sheetPage = number;
-		return Map.of(number, text);
+		return stored.isEmpty() ? 1 : stored.lastKey() + 1;
 	}
 
 	private void appendTree(StringBuilder text, @CheckForNull Widget widget, boolean includeHidden) {

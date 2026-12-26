@@ -20,6 +20,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.annotation.CheckForNull;
+import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.util.Filepath;
@@ -43,6 +45,7 @@ public class BookCatalog {
 	private static final int MINIMUM_SENTENCE_CHARACTERS = 4;
 	private static final int MAXIMUM_PROBES = 5;
 	private static final int PROBE_CHARACTERS = 40;
+	private static final String PLAYER_NAME = "[player name]";
 
 	private final OkHttpClient httpClient;
 	private final Gson gson;
@@ -74,6 +77,8 @@ public class BookCatalog {
 	@CheckForNull
 	public CatalogMatch find(String shownText) {
 		List<String> probes = sentencesOf(shownText, MINIMUM_PROBE_CHARACTERS);
+		String shown = normalize(shownText);
+		if (probes.isEmpty() && shown.length() >= MINIMUM_PROBE_CHARACTERS) probes.add(shown);
 		if (probes.isEmpty()) return null;
 
 		probes.sort(Comparator.comparingInt(String::length).reversed());
@@ -95,22 +100,13 @@ public class BookCatalog {
 		CatalogBook best = Collections.max(candidates, Comparator
 			.comparingInt((CatalogBook book) -> book.countContained(sentences))
 			.thenComparingInt(book -> -book.getNormalizedText().length()));
-		CatalogPosition position = best.positionOf(shownText);
-		return new CatalogMatch(best.getTitle(), best.getKind(), best.numberedPages(), position == null ? 1 : position.getPage());
+		return CatalogMatch.of(best, shownText);
 	}
 
 	@CheckForNull
 	public CatalogMatch findByItem(int itemId) {
 		CatalogBook book = booksByItem.get(itemId);
-		return book == null ? null : new CatalogMatch(book.getTitle(), book.getKind(), book.numberedPages(), 1);
-	}
-
-	@CheckForNull
-	public CatalogPosition positionOf(String title, String shownText) {
-		for (CatalogBook book : books) {
-			if (book.getTitle().equals(title)) return book.positionOf(shownText);
-		}
-		return null;
+		return book == null ? null : new CatalogMatch(book, 1);
 	}
 
 	private static List<String> sentencesOf(String text, int minimumCharacters) {
@@ -184,7 +180,7 @@ public class BookCatalog {
 			if (book == null || book.title == null || book.pages == null || book.pages.isEmpty()) continue;
 
 			ReadableKind kind = book.kind == null ? ReadableKind.OTHER : book.kind;
-			CatalogBook catalogBook = new CatalogBook(book.title, kind, List.copyOf(book.pages), normalize(String.join(" ", book.pages)));
+			CatalogBook catalogBook = CatalogBook.of(book.title, kind, book.differentPerPlayer, book.pages);
 			loaded.add(catalogBook);
 			if (book.items == null) continue;
 
@@ -217,18 +213,57 @@ public class BookCatalog {
 
 	@Value
 	public static class CatalogMatch {
-		String title;
-		ReadableKind kind;
-		TreeMap<Integer, String> pages;
+		@Getter(AccessLevel.PRIVATE)
+		CatalogBook book;
 		int firstPage;
+
+		private static CatalogMatch of(CatalogBook book, String shownText) {
+			CatalogPosition position = book.positionOf(shownText);
+			return new CatalogMatch(book, position == null ? 1 : position.getPage());
+		}
+
+		public String getTitle() {
+			return book.getTitle();
+		}
+
+		public ReadableKind getKind() {
+			return book.getKind();
+		}
+
+		public boolean isDifferentPerPlayer() {
+			return book.isDifferentPerPlayer();
+		}
+
+		public TreeMap<Integer, String> getPages() {
+			return book.numberedPages();
+		}
+
+		@CheckForNull
+		public CatalogPosition positionOf(String shownText) {
+			return book.positionOf(shownText);
+		}
+
+		public CatalogMatch withPlayerName(String playerName) {
+			return new CatalogMatch(book.withPlayerName(playerName), firstPage);
+		}
 	}
 
 	@Value
 	private static class CatalogBook {
 		String title;
 		ReadableKind kind;
+		boolean differentPerPlayer;
 		List<String> pages;
 		String normalizedText;
+
+		static CatalogBook of(String title, ReadableKind kind, boolean differentPerPlayer, List<String> pages) {
+			return new CatalogBook(title, kind, differentPerPlayer, List.copyOf(pages), normalize(String.join(" ", pages)));
+		}
+
+		CatalogBook withPlayerName(String playerName) {
+			List<String> namedPages = pages.stream().map(page -> page.replace(PLAYER_NAME, playerName)).collect(Collectors.toList());
+			return namedPages.equals(pages) ? this : of(title, kind, differentPerPlayer, namedPages);
+		}
 
 		TreeMap<Integer, String> numberedPages() {
 			TreeMap<Integer, String> numbered = new TreeMap<>();
@@ -277,6 +312,7 @@ public class BookCatalog {
 	private static class StoredBook {
 		String title;
 		ReadableKind kind;
+		boolean differentPerPlayer;
 		List<String> pages;
 		List<Integer> items;
 	}
